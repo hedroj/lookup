@@ -1,0 +1,15 @@
+.dart_tool/
+.packages
+build/
+*.iml
+.idea/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+backend/data/*.db
+backend/__pycache__/
+**/__pycache__/
+*.pyc
+.venv/
+backend/.env
+.env
+

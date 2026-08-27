@@ -1,0 +1,316 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
+
+import '../api/api_client.dart';
+import '../models/deal.dart';
+import '../models/notification.dart';
+import '../models/store.dart';
+import '../models/watcher.dart';
+import '../services/detect_country.dart';
+import '../services/notification_service.dart';
+
+const _webDebugUserId = 'lookup-local-web';
+const _countryPrefKey = 'lookup_country';
+const _countrySourcePrefKey = 'lookup_country_source';
+const _countrySourceUser = 'user';
+const _countrySourceAuto = 'auto';
+
+final userIdProvider = FutureProvider<String>((ref) async {
+  const fromEnv = String.fromEnvironment('LOOKUP_USER_ID');
+  if (fromEnv.isNotEmpty) return fromEnv;
+
+  final prefs = await SharedPreferences.getInstance();
+  var id = prefs.getString('lookup_user_id');
+  if (id == null || id.isEmpty) {
+    // `flutter run -d chrome` launches a throwaway Chrome profile, so
+    // SharedPreferences is empty on every full restart. Reuse one local
+    // web identity so watchers on the API survive.
+    id = (kIsWeb && kDebugMode) ? _webDebugUserId : const Uuid().v4();
+    await prefs.setString('lookup_user_id', id);
+  }
+  return id;
+});
+
+class CountryController extends AsyncNotifier<String> {
+  @override
+  Future<String> build() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_countryPrefKey);
+    final source = prefs.getString(_countrySourcePrefKey);
+    final locale = WidgetsBinding.instance.platformDispatcher.locale.countryCode;
+    final detected = detectShopperCountry(localeCountry: locale);
+
+    // Keep an explicit Discover-stores choice. Replace the old locale guess
+    // (en-US on a Canadian PC) with the time-zone country.
+    final chosen = source == _countrySourceUser && saved != null && saved.isNotEmpty;
+    final code = chosen ? saved.toUpperCase() : detected;
+    final userId = await ref.watch(userIdProvider.future);
+    await _persist(
+      code,
+      chosen ? _countrySourceUser : _countrySourceAuto,
+      userId,
+    );
+    return code;
+  }
+
+  Future<void> setCountry(String code) async {
+    final next = code.toUpperCase();
+    final userId = await ref.read(userIdProvider.future);
+    await _persist(next, _countrySourceUser, userId);
+    state = AsyncData(next);
+    ref.invalidate(catalogProvider);
+    ref.invalidate(dealsProvider);
+  }
+
+  Future<void> _persist(String code, String source, String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_countryPrefKey, code);
+    await prefs.setString(_countrySourcePrefKey, source);
+    try {
+      await LookupApi(userId: userId, country: code).saveCountry(code);
+    } catch (_) {}
+  }
+}
+
+final countryProvider = AsyncNotifierProvider<CountryController, String>(CountryController.new);
+
+final countriesProvider = FutureProvider<List<CountryOption>>((ref) async {
+  final api = await lookupApi(ref);
+  return api.listCountries();
+});
+
+Future<LookupApi> lookupApi(Ref ref) async {
+  final userId = await ref.watch(userIdProvider.future);
+  final country = await ref.watch(countryProvider.future);
+  return LookupApi(userId: userId, country: country);
+}
+
+final apiProvider = Provider<LookupApi?>((ref) {
+  final userId = ref.watch(userIdProvider).valueOrNull;
+  final country = ref.watch(countryProvider).valueOrNull;
+  if (userId == null) return null;
+  return LookupApi(userId: userId, country: country);
+});
+
+class CatalogController extends AsyncNotifier<List<Store>> {
+  @override
+  Future<List<Store>> build() async {
+    final api = await _api();
+    return api.listStores();
+  }
+
+  Future<LookupApi> _api() => lookupApi(ref);
+
+  Future<void> saveMonitored(Set<String> ids) async {
+    final current = state.valueOrNull ?? const <Store>[];
+    if (current.isNotEmpty) {
+      state = AsyncData([
+        for (final store in current) store.copyWith(monitored: ids.contains(store.id)),
+      ]);
+    }
+    final api = await _api();
+    state = await AsyncValue.guard(() => api.monitorStores(ids.toList()));
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final api = await _api();
+      return api.listStores();
+    });
+  }
+}
+
+final catalogProvider = AsyncNotifierProvider<CatalogController, List<Store>>(
+  CatalogController.new,
+);
+
+class WatchersController extends AsyncNotifier<List<Watcher>> {
+  @override
+  Future<List<Watcher>> build() async {
+    final api = await lookupApi(ref);
+    return api.listWatchers();
+  }
+
+  Future<LookupApi> _api() => lookupApi(ref);
+
+  Future<Watcher> create(WatcherDraft draft) async {
+    final api = await _api();
+    final created = await api.createWatcher(draft);
+    await refresh();
+    return created;
+  }
+
+  Future<void> save(String id, WatcherDraft draft) async {
+    final current = state.valueOrNull;
+    if (current != null) {
+      state = AsyncData([
+        for (final watcher in current)
+          if (watcher.id == id)
+            watcher.copyWith(
+              query: draft.query,
+              matchMode: draft.matchMode,
+              maxPrice: draft.maxPrice,
+              clearMaxPrice: draft.maxPrice == null,
+              minDiscountPercent: draft.minDiscountPercent,
+              storeIds: draft.storeIds,
+              active: draft.active,
+            )
+          else
+            watcher,
+      ]);
+    }
+    final api = await _api();
+    await api.updateWatcher(id, draft);
+    await refresh();
+  }
+
+  Future<void> setMinDiscount(String id, double minOff) async {
+    final current = state.valueOrNull ?? const <Watcher>[];
+    Watcher? watcher;
+    for (final item in current) {
+      if (item.id == id) watcher = item;
+    }
+    if (watcher == null) return;
+    await save(
+      id,
+      WatcherDraft(
+        query: watcher.query,
+        matchMode: watcher.matchMode,
+        maxPrice: watcher.maxPrice,
+        minDiscountPercent: minOff,
+        storeIds: watcher.storeIds,
+        active: watcher.active,
+      ),
+    );
+  }
+
+  Future<void> remove(String id) async {
+    final api = await _api();
+    await api.deleteWatcher(id);
+    await refresh();
+  }
+
+  Future<ScanResult> scan(String id) async {
+    final api = await _api();
+    final result = await api.scanWatcher(id);
+    await refresh();
+    ref.invalidate(dealsProvider);
+    ref.invalidate(alertsProvider);
+    ref.invalidate(ebayStatusProvider);
+    return result;
+  }
+
+  Future<void> scanAll() async {
+    final api = await _api();
+    final current = await api.listWatchers();
+    for (final watcher in current.where((w) => w.active)) {
+      await api.scanWatcher(watcher.id);
+    }
+    await refresh();
+    ref.invalidate(dealsProvider);
+    ref.invalidate(alertsProvider);
+    ref.invalidate(ebayStatusProvider);
+  }
+
+  Future<void> refresh() async {
+    state = await AsyncValue.guard(() async {
+      final api = await _api();
+      return api.listWatchers();
+    });
+  }
+}
+
+final watchersProvider = AsyncNotifierProvider<WatchersController, List<Watcher>>(
+  WatchersController.new,
+);
+
+class DealsController extends AsyncNotifier<List<Deal>> {
+  @override
+  Future<List<Deal>> build() async {
+    final api = await lookupApi(ref);
+    return api.listDeals();
+  }
+
+  Future<void> refresh() async {
+    ref.invalidate(ebayStatusProvider);
+    state = await AsyncValue.guard(() async {
+      final api = await lookupApi(ref);
+      return api.listDeals();
+    });
+  }
+}
+
+final dealsProvider = AsyncNotifierProvider<DealsController, List<Deal>>(
+  DealsController.new,
+);
+
+final ebayStatusProvider = FutureProvider<EbayStatus>((ref) async {
+  final api = await lookupApi(ref);
+  return api.ebayStatus();
+});
+
+class AlertsController extends AsyncNotifier<List<AppAlert>> {
+  @override
+  Future<List<AppAlert>> build() async {
+    final api = await lookupApi(ref);
+    return api.listNotifications();
+  }
+
+  Future<void> markRead(String id) async {
+    final api = await lookupApi(ref);
+    await api.markRead(id);
+    await refresh();
+  }
+
+  Future<void> refresh() async {
+    state = await AsyncValue.guard(() async {
+      final api = await lookupApi(ref);
+      return api.listNotifications();
+    });
+  }
+}
+
+final alertsProvider = AsyncNotifierProvider<AlertsController, List<AppAlert>>(
+  AlertsController.new,
+);
+
+final unreadCountProvider = Provider<int>((ref) {
+  return ref.watch(alertsProvider).valueOrNull?.where((a) => !a.read).length ?? 0;
+});
+
+final inAppBannerProvider = StateProvider<AppAlert?>((ref) => null);
+
+final dealByIdProvider = Provider.family<Deal?, String>((ref, id) {
+  final deals = ref.watch(dealsProvider).valueOrNull ?? const [];
+  for (final deal in deals) {
+    if (deal.id == id) return deal;
+  }
+  final alerts = ref.watch(alertsProvider).valueOrNull ?? const [];
+  for (final alert in alerts) {
+    if (alert.deal?.id == id) return alert.deal;
+  }
+  return null;
+});
+
+final watcherByIdProvider = Provider.family<Watcher?, String>((ref, id) {
+  final watchers = ref.watch(watchersProvider).valueOrNull ?? const [];
+  for (final watcher in watchers) {
+    if (watcher.id == id) return watcher;
+  }
+  return null;
+});
+
+Future<void> announceBestDeals(WidgetRef ref, List<AppAlert> before) async {
+  await ref.read(alertsProvider.notifier).refresh();
+  final after = ref.read(alertsProvider).valueOrNull ?? const [];
+  final beforeIds = before.map((a) => a.id).toSet();
+  final fresh = after.where((a) => !beforeIds.contains(a.id)).toList();
+  if (fresh.isEmpty) return;
+  final latest = fresh.first;
+  ref.read(inAppBannerProvider.notifier).state = latest;
+  await NotificationService.instance.show(latest.title, latest.body);
+}

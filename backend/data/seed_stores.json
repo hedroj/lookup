@@ -1,0 +1,93 @@
+{
+  "countries": [
+    {"code": "US", "name": "United States"},
+    {"code": "CA", "name": "Canada"},
+    {"code": "GB", "name": "United Kingdom"},
+    {"code": "AU", "name": "Australia"},
+    {"code": "DE", "name": "Germany"},
+    {"code": "FR", "name": "France"},
+    {"code": "IN", "name": "India"},
+    {"code": "JP", "name": "Japan"},
+    {"code": "AE", "name": "United Arab Emirates"},
+    {"code": "BR", "name": "Brazil"},
+    {"code": "MX", "name": "Mexico"}
+  ],
+  "stores": [
+    {"id": "aliexpress", "name": "AliExpress", "domain": "aliexpress.com", "category": "Marketplace", "departments": ["Electronics", "Fashion", "Home"], "url": "https://www.aliexpress.com", "scope": "global", "countries": ["*"]},
+    {"id": "ebay", "name": "eBay", "domain": "ebay.com", "category": "Marketplace", "departments": ["Electronics", "Collectibles", "Fashion"], "url": "https://www.ebay.com", "scope": "global", "countries": ["*"]},
+    {"id": "apple", "name": "Apple", "domain": "apple.com", "category": "Electronics", "departments": ["Phones", "Computers", "Audio"], "url": "https://www.apple.com", "scope": "global", "countries": ["*"]},
+    {"id": "nike", "name": "Nike", "domain": "nike.com", "category": "Sporting goods", "departments": ["Shoes", "Apparel"], "url": "https://www.nike.com", "scope": "global", "countries": ["*"]},
+    {"id": "adidas", "name": "Adidas", "domain": "adidas.com", "category": "Sporting goods", "departments": ["Shoes", "Apparel"], "url": "https://www.adidas.com", "scope": "global", "countries": ["*"]},
+    {"id": "ikea", "name": "IKEA", "domain": "ikea.com", "category": "Home", "departments": ["Furniture", "Kitchen", "Decor"], "url": "https://www.ikea.com", "scope": "global", "countries": ["*"]},
+    {"id": "etsy", "name": "Etsy", "domain": "etsy.com", "category": "Marketplace", "departments": ["Handmade", "Home", "Gifts"], "url": "https://www.etsy.com", "scope": "global", "countries": ["*"]},
+    {"id": "samsung", "name": "Samsung", "domain": "samsung.com", "category": "Electronics", "departments": ["Phones", "TVs", "Appliances"], "url": "https://www.samsung.com", "scope": "global", "countries": ["*"]},
+
+    {"id": "amazon-us", "name": "Amazon", "domain": "amazon.com", "category": "Marketplace", "departments": ["Electronics", "Home", "Grocery"], "url": "https://www.amazon.com", "scope": "local", "countries": ["US"]},
+    {"id": "walmart-us", "name": "Walmart", "domain": "walmart.com", "category": "General merchandise", "departments": ["Grocery", "Home", "Electronics"], "url": "https://www.walmart.com", "scope": "local", "countries": ["US"]},
+    {"id": "target", "name": "Target", "domain": "target.com", "category": "General merchandise", "departments": ["Home", "Apparel", "Grocery"], "url": "https://www.target.com", "scope": "local", "countries": ["US"]},
+    {"id": "bestbuy-us", "name": "Best Buy", "domain": "bestbuy.com", "category": "Electronics", "departments": ["Computers", "Phones", "TVs"], "url": "https://www.bestbuy.com", "scope": "local", "countries": ["US"]},
+    {"id": "homedepot", "name": "Home Depot", "domain": "homedepot.com", "category": "Home improvement", "departments": ["Tools", "Appliances", "Garden"], "url": "https://www.homedepot.com", "scope": "local", "countries": ["US"]},
+    {"id": "costco-us", "name": "Costco", "domain": "costco.com", "category": "Warehouse club", "departments": ["Grocery", "Electronics", "Home"], "url": "https://www.costco.com", "scope": "local", "countries": ["US"]},
+    {"id": "lowes", "name": "Lowe's", "domain": "lowes.com", "category": "Home improvement", "departments": ["Tools", "Appliances"], "url": "https://www.lowes.com", "scope": "local", "countries": ["US"]},
+    {"id": "macys", "name": "Macy's", "domain": "macys.com", "category": "Department store", "departments": ["Apparel", "Beauty", "Home"], "url": "https://www.macys.com", "scope": "local", "countries": ["US"]},
+    {"id": "newegg", "name": "Newegg", "domain": "newegg.com", "category": "Electronics", "departments": ["Computers", "Components", "Gaming"], "url": "https://www.newegg.com", "scope": "local", "countries": ["US"]},
+
+    {"id": "amazon-ca", "name": "Amazon", "domain": "amazon.ca", "category": "Marketplace", "departments": ["Electronics", "Home"], "url": "https://www.amazon.ca", "scope": "local", "countries": ["CA"]},
+    {"id": "walmart-ca", "name": "Walmart", "domain": "walmart.ca", "category": "General merchandise", "departments": ["Grocery", "Home", "Electronics"], "url": "https://www.walmart.ca", "scope": "local", "countries": ["CA"]},
+    {"id": "bestbuy-ca", "name": "Best Buy", "domain": "bestbuy.ca", "category": "Electronics", "departments": ["Computers", "Phones", "TVs"], "url": "https://www.bestbuy.ca", "scope": "local", "countries": ["CA"]},
+    {"id": "canadiantire", "name": "Canadian Tire", "domain": "canadiantire.ca", "category": "General merchandise", "departments": ["Auto", "Home", "Sports"], "url": "https://www.canadiantire.ca", "scope": "local", "countries": ["CA"]},
+    {"id": "costco-ca", "name": "Costco", "domain": "costco.ca", "category": "Warehouse club", "departments": ["Grocery", "Electronics"], "url": "https://www.costco.ca", "scope": "local", "countries": ["CA"]},
+    {"id": "hudsonsbay", "name": "Hudson's Bay", "domain": "thebay.com", "category": "Department store", "departments": ["Apparel", "Home", "Beauty"], "url": "https://www.thebay.com", "scope": "local", "countries": ["CA"]},
+
+    {"id": "amazon-uk", "name": "Amazon", "domain": "amazon.co.uk", "category": "Marketplace", "departments": ["Electronics", "Home"], "url": "https://www.amazon.co.uk", "scope": "local", "countries": ["GB"]},
+    {"id": "argos", "name": "Argos", "domain": "argos.co.uk", "category": "General merchandise", "departments": ["Home", "Electronics", "Toys"], "url": "https://www.argos.co.uk", "scope": "local", "countries": ["GB"]},
+    {"id": "tesco", "name": "Tesco", "domain": "tesco.com", "category": "Grocery", "departments": ["Grocery", "Home", "Clothing"], "url": "https://www.tesco.com", "scope": "local", "countries": ["GB"]},
+    {"id": "johnlewis", "name": "John Lewis", "domain": "johnlewis.com", "category": "Department store", "departments": ["Home", "Fashion", "Electronics"], "url": "https://www.johnlewis.com", "scope": "local", "countries": ["GB"]},
+    {"id": "currys", "name": "Currys", "domain": "currys.co.uk", "category": "Electronics", "departments": ["Computers", "Phones", "Appliances"], "url": "https://www.currys.co.uk", "scope": "local", "countries": ["GB"]},
+    {"id": "marksandspencer", "name": "Marks & Spencer", "domain": "marksandspencer.com", "category": "Department store", "departments": ["Clothing", "Home", "Food"], "url": "https://www.marksandspencer.com", "scope": "local", "countries": ["GB"]},
+
+    {"id": "amazon-au", "name": "Amazon", "domain": "amazon.com.au", "category": "Marketplace", "departments": ["Electronics", "Home"], "url": "https://www.amazon.com.au", "scope": "local", "countries": ["AU"]},
+    {"id": "jbhifi", "name": "JB Hi-Fi", "domain": "jbhifi.com.au", "category": "Electronics", "departments": ["Audio", "Computers", "Gaming"], "url": "https://www.jbhifi.com.au", "scope": "local", "countries": ["AU"]},
+    {"id": "kmart-au", "name": "Kmart", "domain": "kmart.com.au", "category": "General merchandise", "departments": ["Home", "Apparel", "Toys"], "url": "https://www.kmart.com.au", "scope": "local", "countries": ["AU"]},
+    {"id": "woolworths", "name": "Woolworths", "domain": "woolworths.com.au", "category": "Grocery", "departments": ["Grocery", "Home"], "url": "https://www.woolworths.com.au", "scope": "local", "countries": ["AU"]},
+    {"id": "harveynorman", "name": "Harvey Norman", "domain": "harveynorman.com.au", "category": "Electronics", "departments": ["Appliances", "Furniture", "Computers"], "url": "https://www.harveynorman.com.au", "scope": "local", "countries": ["AU"]},
+
+    {"id": "amazon-de", "name": "Amazon", "domain": "amazon.de", "category": "Marketplace", "departments": ["Electronics", "Home"], "url": "https://www.amazon.de", "scope": "local", "countries": ["DE"]},
+    {"id": "mediamarkt", "name": "MediaMarkt", "domain": "mediamarkt.de", "category": "Electronics", "departments": ["Computers", "Phones", "TVs"], "url": "https://www.mediamarkt.de", "scope": "local", "countries": ["DE"]},
+    {"id": "otto", "name": "OTTO", "domain": "otto.de", "category": "Department store", "departments": ["Fashion", "Home", "Electronics"], "url": "https://www.otto.de", "scope": "local", "countries": ["DE"]},
+    {"id": "zalando", "name": "Zalando", "domain": "zalando.de", "category": "Fashion", "departments": ["Apparel", "Shoes", "Beauty"], "url": "https://www.zalando.de", "scope": "local", "countries": ["DE"]},
+    {"id": "saturn", "name": "Saturn", "domain": "saturn.de", "category": "Electronics", "departments": ["Computers", "Phones", "Audio"], "url": "https://www.saturn.de", "scope": "local", "countries": ["DE"]},
+
+    {"id": "amazon-fr", "name": "Amazon", "domain": "amazon.fr", "category": "Marketplace", "departments": ["Electronics", "Home"], "url": "https://www.amazon.fr", "scope": "local", "countries": ["FR"]},
+    {"id": "fnac", "name": "Fnac", "domain": "fnac.com", "category": "Electronics", "departments": ["Computers", "Books", "Audio"], "url": "https://www.fnac.com", "scope": "local", "countries": ["FR"]},
+    {"id": "darty", "name": "Darty", "domain": "darty.com", "category": "Electronics", "departments": ["Appliances", "TVs", "Computers"], "url": "https://www.darty.com", "scope": "local", "countries": ["FR"]},
+    {"id": "cdiscount", "name": "Cdiscount", "domain": "cdiscount.com", "category": "Marketplace", "departments": ["Electronics", "Home", "Fashion"], "url": "https://www.cdiscount.com", "scope": "local", "countries": ["FR"]},
+    {"id": "carrefour-fr", "name": "Carrefour", "domain": "carrefour.fr", "category": "Grocery", "departments": ["Grocery", "Home", "Electronics"], "url": "https://www.carrefour.fr", "scope": "local", "countries": ["FR"]},
+
+    {"id": "amazon-in", "name": "Amazon", "domain": "amazon.in", "category": "Marketplace", "departments": ["Electronics", "Fashion"], "url": "https://www.amazon.in", "scope": "local", "countries": ["IN"]},
+    {"id": "flipkart", "name": "Flipkart", "domain": "flipkart.com", "category": "Marketplace", "departments": ["Electronics", "Fashion", "Home"], "url": "https://www.flipkart.com", "scope": "local", "countries": ["IN"]},
+    {"id": "reliancedigital", "name": "Reliance Digital", "domain": "reliancedigital.in", "category": "Electronics", "departments": ["Phones", "TVs", "Appliances"], "url": "https://www.reliancedigital.in", "scope": "local", "countries": ["IN"]},
+    {"id": "myntra", "name": "Myntra", "domain": "myntra.com", "category": "Fashion", "departments": ["Apparel", "Shoes", "Beauty"], "url": "https://www.myntra.com", "scope": "local", "countries": ["IN"]},
+    {"id": "croma", "name": "Croma", "domain": "croma.com", "category": "Electronics", "departments": ["Phones", "Computers", "Appliances"], "url": "https://www.croma.com", "scope": "local", "countries": ["IN"]},
+
+    {"id": "amazon-jp", "name": "Amazon", "domain": "amazon.co.jp", "category": "Marketplace", "departments": ["Electronics", "Home"], "url": "https://www.amazon.co.jp", "scope": "local", "countries": ["JP"]},
+    {"id": "rakuten", "name": "Rakuten", "domain": "rakuten.co.jp", "category": "Marketplace", "departments": ["Electronics", "Fashion", "Home"], "url": "https://www.rakuten.co.jp", "scope": "local", "countries": ["JP"]},
+    {"id": "biccamera", "name": "Bic Camera", "domain": "biccamera.com", "category": "Electronics", "departments": ["Cameras", "Computers", "Audio"], "url": "https://www.biccamera.com", "scope": "local", "countries": ["JP"]},
+    {"id": "yodobashi", "name": "Yodobashi", "domain": "yodobashi.com", "category": "Electronics", "departments": ["Computers", "Cameras", "Appliances"], "url": "https://www.yodobashi.com", "scope": "local", "countries": ["JP"]},
+
+    {"id": "amazon-ae", "name": "Amazon", "domain": "amazon.ae", "category": "Marketplace", "departments": ["Electronics", "Home"], "url": "https://www.amazon.ae", "scope": "local", "countries": ["AE"]},
+    {"id": "noon", "name": "noon", "domain": "noon.com", "category": "Marketplace", "departments": ["Electronics", "Fashion", "Grocery"], "url": "https://www.noon.com", "scope": "local", "countries": ["AE"]},
+    {"id": "carrefour-ae", "name": "Carrefour", "domain": "carrefouruae.com", "category": "Grocery", "departments": ["Grocery", "Home", "Electronics"], "url": "https://www.carrefouruae.com", "scope": "local", "countries": ["AE"]},
+    {"id": "sharaf-dg", "name": "Sharaf DG", "domain": "sharafdg.com", "category": "Electronics", "departments": ["Phones", "Computers", "TVs"], "url": "https://www.sharafdg.com", "scope": "local", "countries": ["AE"]},
+
+    {"id": "amazon-br", "name": "Amazon", "domain": "amazon.com.br", "category": "Marketplace", "departments": ["Electronics", "Home"], "url": "https://www.amazon.com.br", "scope": "local", "countries": ["BR"]},
+    {"id": "magazineluiza", "name": "Magazine Luiza", "domain": "magazineluiza.com.br", "category": "General merchandise", "departments": ["Electronics", "Home", "Appliances"], "url": "https://www.magazineluiza.com.br", "scope": "local", "countries": ["BR"]},
+    {"id": "americanas", "name": "Americanas", "domain": "americanas.com.br", "category": "Marketplace", "departments": ["Electronics", "Fashion", "Home"], "url": "https://www.americanas.com.br", "scope": "local", "countries": ["BR"]},
+    {"id": "mercadolivre-br", "name": "Mercado Livre", "domain": "mercadolivre.com.br", "category": "Marketplace", "departments": ["Electronics", "Home", "Fashion"], "url": "https://www.mercadolivre.com.br", "scope": "local", "countries": ["BR"]},
+
+    {"id": "amazon-mx", "name": "Amazon", "domain": "amazon.com.mx", "category": "Marketplace", "departments": ["Electronics", "Home"], "url": "https://www.amazon.com.mx", "scope": "local", "countries": ["MX"]},
+    {"id": "mercadolibre-mx", "name": "Mercado Libre", "domain": "mercadolibre.com.mx", "category": "Marketplace", "departments": ["Electronics", "Home", "Fashion"], "url": "https://www.mercadolibre.com.mx", "scope": "local", "countries": ["MX"]},
+    {"id": "walmart-mx", "name": "Walmart", "domain": "walmart.com.mx", "category": "General merchandise", "departments": ["Grocery", "Home", "Electronics"], "url": "https://www.walmart.com.mx", "scope": "local", "countries": ["MX"]},
+    {"id": "liverpool", "name": "Liverpool", "domain": "liverpool.com.mx", "category": "Department store", "departments": ["Fashion", "Home", "Electronics"], "url": "https://www.liverpool.com.mx", "scope": "local", "countries": ["MX"]}
+  ]
+}
