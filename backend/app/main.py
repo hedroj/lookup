@@ -9,6 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.db import Base, SessionLocal, engine
 from app.routers import deals, notifications, settings, stores, watchers
 from app.services.ebay import status as ebay_status
+from app.services.etsy import status as etsy_status
+from app.services.live_stores import configured_live_store_ids
 from app.services.store_catalog import migrate_store_columns, seed_stores
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=True)
@@ -43,5 +45,10 @@ def startup() -> None:
 
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True, "ebay": ebay_status()}
+    return {
+        "ok": True,
+        "ebay": ebay_status(),
+        "etsy": etsy_status(),
+        "liveStoreIds": configured_live_store_ids(),
+    }
 

@@ -11,10 +11,12 @@ class DealCard extends StatelessWidget {
   const DealCard({
     super.key,
     required this.deal,
+    this.showWatcherLabel = false,
     this.onTap,
   });
 
   final Deal deal;
+  final bool showWatcherLabel;
   final VoidCallback? onTap;
 
   @override
@@ -48,6 +50,17 @@ class DealCard extends StatelessWidget {
                         if (deal.ebayEnv != null) EbayEnvBadge(env: deal.ebayEnv!),
                       ],
                     ),
+                    if (showWatcherLabel && deal.watcherQuery.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Watcher · ${deal.watcherQuery}',
+                        style: const TextStyle(
+                          color: lookupLime,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 4),
                     Text(
                       'No listings from ${deal.storeName}',
@@ -147,6 +160,19 @@ class DealCard extends StatelessWidget {
                         ),
                     ],
                   ),
+                  if (showWatcherLabel && deal.watcherQuery.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Watcher · ${deal.watcherQuery}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: lookupLime,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   Text(
                     deal.title,

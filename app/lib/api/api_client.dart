@@ -47,6 +47,12 @@ class LookupApi {
     return EbayStatus.fromJson(ebay);
   }
 
+  Future<Set<String>> liveStoreIds() async {
+    final res = await _dio.get<Map<String, dynamic>>('/health');
+    final ids = res.data?['liveStoreIds'] as List<dynamic>? ?? const [];
+    return ids.map((id) => id.toString()).toSet();
+  }
+
   Future<List<CountryOption>> listCountries() async {
     final res = await _dio.get<List<dynamic>>('/stores/countries');
     return (res.data ?? const [])
@@ -105,12 +111,24 @@ class LookupApi {
   }
 
   Future<ScanResult> scanWatcher(String id) async {
-    final res = await _dio.post<Map<String, dynamic>>('/watchers/$id/scan');
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/watchers/$id/scan',
+      options: Options(
+        receiveTimeout: const Duration(minutes: 2),
+        sendTimeout: const Duration(minutes: 2),
+      ),
+    );
     return ScanResult.fromJson(res.data!);
   }
 
   Future<Map<String, dynamic>> scanAll() async {
-    final res = await _dio.post<Map<String, dynamic>>('/watchers/scan-all');
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/watchers/scan-all',
+      options: Options(
+        receiveTimeout: const Duration(minutes: 5),
+        sendTimeout: const Duration(minutes: 5),
+      ),
+    );
     return res.data ?? const {};
   }
 

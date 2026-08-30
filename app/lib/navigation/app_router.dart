@@ -6,6 +6,7 @@ import '../screens/deals_screen.dart';
 import '../screens/discover_stores_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/notifications_screen.dart';
+import '../screens/watcher_deals_screen.dart';
 import '../screens/watcher_editor_screen.dart';
 import 'app_shell.dart';
 
@@ -61,6 +62,14 @@ final appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       path: '/watchers/:id/edit',
       builder: (context, state) => WatcherEditorScreen(watcherId: state.pathParameters['id']),
+    ),
+    GoRoute(
+      parentNavigatorKey: rootNavigatorKey,
+      path: '/watchers/:id/deals',
+      builder: (context, state) => WatcherDealsScreen(
+        watcherId: state.pathParameters['id']!,
+        storeId: state.uri.queryParameters['store'],
+      ),
     ),
     GoRoute(
       parentNavigatorKey: rootNavigatorKey,

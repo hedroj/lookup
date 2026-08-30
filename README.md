@@ -2,9 +2,9 @@
 
 Deal monitor for **Android**, **iOS**, and **Web**. One Flutter app plus a FastAPI backend.
 
-You pick major US stores, set watchers (product + max price + minimum % off), and Lookup ranks matching demo deals and notifies you when a best deal appears.
+You pick stores, set watchers (product + max price + minimum % off), and Lookup scans **live APIs** where connected (eBay today; Etsy and Best Buy US when approved) and shows honest empty rows for stores that are not connected yet.
 
-This first version uses a **demo deal engine** and a curated store catalog. The API shape is ready to swap in official retailer feeds later. Live scraping of store sites is not included.
+Connected stores use official retailer APIs. Demo/invented prices are not shown. See [`docs/US_STORES_PATH.md`](docs/US_STORES_PATH.md) for the rollout plan.
 
 ## Layout
 
@@ -79,8 +79,8 @@ First launch: Discover stores → check retailers → create a watcher (try “A
 
 ## How offers work
 
-This MVP uses a **demo deal engine**: it generates realistic-looking prices so the app flow can be tested. It does not scrape Amazon, Walmart, or other store sites (that typically violates their terms).
+**Live today:** eBay (Browse API). Etsy and Best Buy US adapters are wired; they return listings once developer keys are approved.
 
-**Google Shopping does not scrape store pages either.** Retailers join Google Merchant Center and upload a product feed (title, price, availability, link, GTIN). Google ranks those listings in Shopping results and ads. The official way to read similar data is the [Google Content API for Shopping](https://developers.google.com/shopping-content) (needs a Merchant Center / Google Ads account) or a licensed comparison feed.
+**Not connected yet:** Amazon, Walmart, Target, and other catalog stores show an empty row on scan (`"{Store} is not connected yet."`) — no fake prices.
 
-**Next step for real Lookup offers** is the same idea: plug official feeds into `backend/app/services/deal_engine.py` — for example Amazon Product Advertising API, eBay Browse API, Walmart Open API, or an affiliate network (Impact, CJ, Rakuten Advertising). The Flutter UI already expects that deal shape (store, title, prices, url).
+More stores follow the same adapter pattern in [`docs/US_STORES_PATH.md`](docs/US_STORES_PATH.md). Lookup does not scrape store websites.

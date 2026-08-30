@@ -1,6 +1,6 @@
 import unittest
 
-from app.services.ebay import _does_not_ship_to, _search_filter, _shipping_label
+from app.services.ebay import _does_not_ship_to, _search_filter, _search_limit, _shipping_label
 
 
 def _item(cost: str | None, cost_type: str = "FIXED") -> dict:
@@ -44,6 +44,11 @@ class EbayShippingTests(unittest.TestCase):
     def test_search_asks_ebay_for_buyer_country(self) -> None:
         self.assertIn("deliveryCountry:CA", _search_filter("CA"))
         self.assertIn("buyingOptions:{FIXED_PRICE}", _search_filter("CA"))
+
+    def test_search_limit_defaults_and_caps(self) -> None:
+        self.assertEqual(_search_limit(10), 10)
+        self.assertEqual(_search_limit(500), 200)
+        self.assertGreaterEqual(_search_limit(), 50)
 
 
 if __name__ == "__main__":

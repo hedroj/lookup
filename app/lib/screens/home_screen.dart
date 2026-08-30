@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../models/deal.dart';
 import '../models/store.dart';
 import '../models/watcher.dart';
 import '../providers/app_providers.dart';
@@ -21,11 +22,22 @@ class HomeScreen extends ConsumerWidget {
     final watcherItems = watchers.valueOrNull ?? const [];
     final dealItems = deals.valueOrNull ?? const [];
     final ebayEnv = ref.watch(ebayStatusProvider).valueOrNull?.env;
-    final feed = buildDealFeed(
-      deals: dealItems,
-      watchers: watcherItems,
-      catalog: catalog,
-      ebayEnv: ebayEnv,
+    final activeWatchers = watcherItems.where((w) => w.active).toList();
+    final watcherFeeds = [
+      for (final watcher in activeWatchers)
+        MapEntry(
+          watcher,
+          buildDealFeed(
+            deals: dealItems.where((deal) => deal.watcherId == watcher.id).toList(),
+            watchers: [watcher],
+            catalog: catalog,
+            ebayEnv: ebayEnv,
+          ),
+        ),
+    ];
+    final totalMatches = watcherFeeds.fold<int>(
+      0,
+      (sum, entry) => sum + entry.value.matches.length,
     );
     final monitored = catalog.where((s) => s.monitored).length;
 
@@ -65,7 +77,7 @@ class HomeScreen extends ConsumerWidget {
               _StatsRow(
                 stores: monitored,
                 watchers: watchers.valueOrNull?.length ?? 0,
-                deals: feed.matches.length,
+                deals: totalMatches,
               ),
               const SizedBox(height: 22),
               if ((watchers.valueOrNull ?? const []).isEmpty && watchers.hasValue)
@@ -101,50 +113,25 @@ class HomeScreen extends ConsumerWidget {
                         style: TextStyle(color: lookupMuted),
                       );
                     }
-                    return Column(
-                      children: [
-                        for (final watcher in items)
-                          _HomeWatcherCard(watcher: watcher, catalog: catalog),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 18),
-              _Section(
-                title: 'Best deals',
-                trailing: TextButton(
-                  onPressed: () => context.go('/deals'),
-                  child: const Text('See all'),
-                ),
-                child: deals.when(
-                  loading: () => const _BoxLoader(),
-                  error: (e, _) => Text('Could not load deals: $e'),
-                  data: (_) {
-                    final top = feed.matches.take(4).toList();
-                    final missing = feed.missingStores.take(3).toList();
-                    if (top.isEmpty && missing.isEmpty) {
-                      return const Text(
-                        'Run a scan to fill this feed.',
-                        style: TextStyle(color: lookupMuted),
-                      );
+                    DealFeed? feedFor(Watcher watcher) {
+                      for (final entry in watcherFeeds) {
+                        if (entry.key.id == watcher.id) return entry.value;
+                      }
+                      return null;
                     }
+
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AdaptiveDealGrid(
-                          deals: top,
-                          onTapDeal: (deal) => context.push('/deals/${deal.id}'),
-                        ),
-                        if (missing.isNotEmpty) ...[
-                          const Padding(
-                            padding: EdgeInsets.only(top: 12, bottom: 8),
-                            child: Text(
-                              'No listings from these stores',
-                              style: TextStyle(fontWeight: FontWeight.w800),
-                            ),
+                        for (final watcher in items) ...[
+                          _HomeWatcherCard(watcher: watcher, catalog: catalog),
+                          _HomeWatcherInlineDeals(
+                            watcher: watcher,
+                            catalog: catalog,
+                            feed: feedFor(watcher),
+                            onTapDeal: (deal) => context.push('/deals/${deal.id}'),
                           ),
-                          AdaptiveDealGrid(deals: missing),
+                          const SizedBox(height: 12),
                         ],
                       ],
                     );
@@ -166,8 +153,126 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
+class _HomeWatcherInlineDeals extends StatelessWidget {
+  const _HomeWatcherInlineDeals({
+    required this.watcher,
+    required this.catalog,
+    required this.feed,
+    required this.onTapDeal,
+  });
+
+  final Watcher watcher;
+  final List<Store> catalog;
+  final DealFeed? feed;
+  final void Function(Deal deal) onTapDeal;
+
+  static const _previewCount = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = this.feed;
+    if (feed == null || (feed.matches.isEmpty && feed.missingStores.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+
+    final storesById = {for (final store in catalog) store.id: store};
+    final allowed = effectiveStoreIds(watcher: watcher, catalog: catalog);
+    final matchesByStore = <String, List<Deal>>{};
+    for (final deal in feed.matches) {
+      matchesByStore.putIfAbsent(deal.storeId, () => []).add(deal);
+    }
+    final missingByStore = {
+      for (final deal in feed.missingStores) deal.storeId: deal,
+    };
+    final storeIds = _orderedStoreIds(allowed, storesById);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final section in [
+            for (final storeId in storeIds)
+              _storeSection(
+                context,
+                storeId: storeId,
+                store: storesById[storeId],
+                matches: matchesByStore[storeId] ?? const [],
+                emptyDeal: missingByStore[storeId],
+              ),
+          ])
+            if (section != null) section,
+        ],
+      ),
+    );
+  }
+
+  Widget? _storeSection(
+    BuildContext context, {
+    required String storeId,
+    required Store? store,
+    required List<Deal> matches,
+    required Deal? emptyDeal,
+  }) {
+    if (matches.isEmpty && emptyDeal == null) return null;
+
+    final storeName = store?.name ?? matches.firstOrNull?.storeName ?? storeId;
+    final preview = matches.take(_previewCount).toList();
+    final hasMore = matches.length > _previewCount;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            storeName,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: lookupMuted,
+              letterSpacing: 0.3,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (preview.isNotEmpty)
+            AdaptiveDealGrid(
+              deals: preview,
+              onTapDeal: onTapDeal,
+            ),
+          if (matches.isEmpty && emptyDeal != null)
+            AdaptiveDealGrid(deals: [emptyDeal]),
+          if (hasMore) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => context.push(
+                  '/watchers/${watcher.id}/deals?store=$storeId',
+                ),
+                child: Text('See all ${matches.length} matches'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+List<String> _orderedStoreIds(Set<String> ids, Map<String, Store> storesById) {
+  final stores = [
+    for (final id in ids)
+      if (storesById[id] != null) storesById[id]!,
+  ]..sort(compareStores);
+  return [for (final store in stores) store.id];
+}
+
 class _HomeWatcherCard extends ConsumerStatefulWidget {
-  const _HomeWatcherCard({required this.watcher, required this.catalog});
+  const _HomeWatcherCard({
+    required this.watcher,
+    required this.catalog,
+  });
 
   final Watcher watcher;
   final List<Store> catalog;
@@ -179,14 +284,43 @@ class _HomeWatcherCard extends ConsumerStatefulWidget {
 class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
   double? _draftOff;
   bool _busy = false;
+  bool _scanning = false;
 
   double get _off {
     final raw = _draftOff ?? widget.watcher.minDiscountPercent;
     return raw.clamp(0, 70);
   }
 
+  Future<void> _runScan() async {
+    if (_busy || _scanning) return;
+    setState(() => _scanning = true);
+    try {
+      final before = ref.read(alertsProvider).valueOrNull ?? const [];
+      await ref.read(watchersProvider.notifier).scan(widget.watcher.id);
+      if (!mounted) return;
+      await ref.read(dealsProvider.notifier).refresh();
+      await announceBestDeals(ref, before);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Scan finished for "${widget.watcher.query}"')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Scan timed out or the API is unreachable. '
+            'Check that backend is running on port 8000, then try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
   Future<void> _commit(double value) async {
-    if (_busy) return;
+    if (_busy || _scanning) return;
     if (value.round() == widget.watcher.minDiscountPercent.round()) {
       setState(() => _draftOff = null);
       return;
@@ -195,10 +329,7 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
     try {
       await ref.read(watchersProvider.notifier).setMinDiscount(widget.watcher.id, value);
       if (!mounted) return;
-      final before = ref.read(alertsProvider).valueOrNull ?? const [];
-      await ref.read(watchersProvider.notifier).scan(widget.watcher.id);
-      if (!mounted) return;
-      await announceBestDeals(ref, before);
+      await _runScan();
     } finally {
       if (mounted) {
         setState(() {
@@ -256,15 +387,14 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
                 ),
                 IconButton(
                   tooltip: 'Scan now',
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          final before = ref.read(alertsProvider).valueOrNull ?? const [];
-                          await ref.read(watchersProvider.notifier).scan(watcher.id);
-                          if (!context.mounted) return;
-                          await announceBestDeals(ref, before);
-                        },
-                  icon: Icon(Icons.radar, color: _busy ? lookupMuted : lookupLime),
+                  onPressed: _busy || _scanning ? null : _runScan,
+                  icon: _scanning
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: lookupLime),
+                        )
+                      : Icon(Icons.radar, color: _busy ? lookupMuted : lookupLime),
                 ),
               ],
             ),
@@ -276,7 +406,7 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
                     'Min ${_off.round()}% off',
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                   ),
-                  if (_busy) ...[
+                  if (_busy || _scanning) ...[
                     const SizedBox(width: 8),
                     const SizedBox(
                       width: 14,
@@ -294,8 +424,8 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
               divisions: 14,
               label: '${_off.round()}%',
               activeColor: lookupLime,
-              onChanged: _busy ? null : (v) => setState(() => _draftOff = v),
-              onChangeEnd: _busy ? null : _commit,
+              onChanged: _busy || _scanning ? null : (v) => setState(() => _draftOff = v),
+              onChangeEnd: _busy || _scanning ? null : _commit,
             ),
           ],
         ),

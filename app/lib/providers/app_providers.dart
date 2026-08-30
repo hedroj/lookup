@@ -253,6 +253,11 @@ final ebayStatusProvider = FutureProvider<EbayStatus>((ref) async {
   return api.ebayStatus();
 });
 
+final liveStoreIdsProvider = FutureProvider<Set<String>>((ref) async {
+  final api = await lookupApi(ref);
+  return api.liveStoreIds();
+});
+
 class AlertsController extends AsyncNotifier<List<AppAlert>> {
   @override
   Future<List<AppAlert>> build() async {

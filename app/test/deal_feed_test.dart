@@ -20,10 +20,10 @@ Store _store(String id, {bool monitored = false}) {
   );
 }
 
-Watcher _watcher({List<String> storeIds = const []}) {
+Watcher _watcher({String id = 'w1', String query = 'AirPods', List<String> storeIds = const []}) {
   return Watcher(
-    id: 'w1',
-    query: 'AirPods',
+    id: id,
+    query: query,
     maxPrice: 150,
     minDiscountPercent: 15,
     storeIds: storeIds,
@@ -33,11 +33,16 @@ Watcher _watcher({List<String> storeIds = const []}) {
   );
 }
 
-Deal _deal({required String storeId, bool empty = false}) {
+Deal _deal({
+  String watcherId = 'w1',
+  String watcherQuery = 'AirPods',
+  required String storeId,
+  bool empty = false,
+}) {
   return Deal(
-    id: 'd-$storeId',
-    watcherId: 'w1',
-    watcherQuery: 'AirPods',
+    id: 'd-$watcherId-$storeId',
+    watcherId: watcherId,
+    watcherQuery: watcherQuery,
     storeId: storeId,
     storeName: storeId,
     storeDomain: '$storeId.com',
@@ -102,5 +107,38 @@ void main() {
       ebayEnv: 'sandbox',
     );
     expect(withEnv.missingStores.first.ebayEnv, 'sandbox');
+  });
+
+  test('feeds scoped to one watcher do not inherit another watcher eBay empty row', () {
+    final catalog = [
+      _store('ebay', monitored: true),
+    ];
+    final monitorHolder = _watcher(id: 'w1', query: 'Monitor holder');
+    final electricRange = _watcher(id: 'w2', query: 'electric range');
+    final allDeals = [
+      _deal(watcherId: 'w1', watcherQuery: 'Monitor holder', storeId: 'ebay'),
+      _deal(
+        watcherId: 'w2',
+        watcherQuery: 'electric range',
+        storeId: 'ebay',
+        empty: true,
+      ),
+    ];
+
+    final monitorFeed = buildDealFeed(
+      deals: allDeals.where((deal) => deal.watcherId == monitorHolder.id).toList(),
+      watchers: [monitorHolder],
+      catalog: catalog,
+    );
+    final rangeFeed = buildDealFeed(
+      deals: allDeals.where((deal) => deal.watcherId == electricRange.id).toList(),
+      watchers: [electricRange],
+      catalog: catalog,
+    );
+
+    expect(monitorFeed.matches, hasLength(1));
+    expect(monitorFeed.missingStores.where((deal) => deal.storeId == 'ebay'), isEmpty);
+    expect(rangeFeed.matches, isEmpty);
+    expect(rangeFeed.missingStores.single.storeId, 'ebay');
   });
 }

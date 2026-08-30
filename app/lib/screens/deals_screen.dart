@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../models/deal.dart';
+import '../models/watcher.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import '../utils/deal_feed.dart';
-import '../widgets/adaptive_deal_grid.dart';
+import '../widgets/watcher_deals_panel.dart';
 
 class DealsScreen extends ConsumerWidget {
   const DealsScreen({super.key});
@@ -38,15 +40,24 @@ class DealsScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator(color: lookupLime)),
         error: (e, _) => Center(child: Text('Could not load deals: $e')),
         data: (items) {
-          final feed = buildDealFeed(
-            deals: items,
-            watchers: watchers,
-            catalog: catalog,
-            ebayEnv: ref.watch(ebayStatusProvider).valueOrNull?.env,
+          final ebayEnv = ref.watch(ebayStatusProvider).valueOrNull?.env;
+          final activeWatchers = watchers.where((w) => w.active).toList();
+          final sections = [
+            for (final watcher in activeWatchers)
+              _WatcherDealSection(
+                watcher: watcher,
+                feed: buildDealFeed(
+                  deals: items.where((deal) => deal.watcherId == watcher.id).toList(),
+                  watchers: [watcher],
+                  catalog: catalog,
+                  ebayEnv: ebayEnv,
+                ),
+              ),
+          ];
+          final hasContent = sections.any(
+            (section) => section.feed.matches.isNotEmpty || section.feed.missingStores.isNotEmpty,
           );
-          final scannedAny = items.isNotEmpty;
-          final missing = scannedAny ? feed.missingStores : feed.missingStores.take(5).toList();
-          if (feed.matches.isEmpty && missing.isEmpty) {
+          if (!hasContent) {
             return const Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
@@ -64,23 +75,10 @@ class DealsScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                if (missing.isNotEmpty) ...[
-                  const Text(
-                    'No listings from these stores',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
-                  const SizedBox(height: 8),
-                  AdaptiveDealGrid(deals: missing),
-                  if (feed.matches.isNotEmpty) const SizedBox(height: 16),
-                ],
-                if (feed.matches.isNotEmpty) ...[
-                  const Text(
-                    'Matches',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
-                  const SizedBox(height: 8),
-                  AdaptiveDealGrid(
-                    deals: feed.matches,
+                for (var i = 0; i < sections.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 20),
+                  _WatcherDealsBlock(
+                    section: sections[i],
                     onTapDeal: (deal) => context.push('/deals/${deal.id}'),
                   ),
                 ],
@@ -89,6 +87,37 @@ class DealsScreen extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _WatcherDealSection {
+  const _WatcherDealSection({required this.watcher, required this.feed});
+
+  final Watcher watcher;
+  final DealFeed feed;
+}
+
+class _WatcherDealsBlock extends StatelessWidget {
+  const _WatcherDealsBlock({
+    required this.section,
+    required this.onTapDeal,
+  });
+
+  final _WatcherDealSection section;
+  final void Function(Deal deal) onTapDeal;
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = section.feed;
+    if (feed.matches.isEmpty && feed.missingStores.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return WatcherDealsPanel(
+      watcher: section.watcher,
+      feed: feed,
+      onTapDeal: onTapDeal,
     );
   }
 }

@@ -25,7 +25,7 @@
     {"id": "amazon-us", "name": "Amazon", "domain": "amazon.com", "category": "Marketplace", "departments": ["Electronics", "Home", "Grocery"], "url": "https://www.amazon.com", "scope": "local", "countries": ["US"]},
     {"id": "walmart-us", "name": "Walmart", "domain": "walmart.com", "category": "General merchandise", "departments": ["Grocery", "Home", "Electronics"], "url": "https://www.walmart.com", "scope": "local", "countries": ["US"]},
     {"id": "target", "name": "Target", "domain": "target.com", "category": "General merchandise", "departments": ["Home", "Apparel", "Grocery"], "url": "https://www.target.com", "scope": "local", "countries": ["US"]},
-    {"id": "bestbuy-us", "name": "Best Buy", "domain": "bestbuy.com", "category": "Electronics", "departments": ["Computers", "Phones", "TVs"], "url": "https://www.bestbuy.com", "scope": "local", "countries": ["US"]},
+    {"id": "bestbuy-us", "name": "Best Buy US", "domain": "bestbuy.com", "category": "Electronics", "departments": ["Computers", "Phones", "TVs"], "url": "https://www.bestbuy.com", "scope": "local", "countries": ["US", "CA"]},
     {"id": "homedepot", "name": "Home Depot", "domain": "homedepot.com", "category": "Home improvement", "departments": ["Tools", "Appliances", "Garden"], "url": "https://www.homedepot.com", "scope": "local", "countries": ["US"]},
     {"id": "costco-us", "name": "Costco", "domain": "costco.com", "category": "Warehouse club", "departments": ["Grocery", "Electronics", "Home"], "url": "https://www.costco.com", "scope": "local", "countries": ["US"]},
     {"id": "lowes", "name": "Lowe's", "domain": "lowes.com", "category": "Home improvement", "departments": ["Tools", "Appliances"], "url": "https://www.lowes.com", "scope": "local", "countries": ["US"]},
@@ -34,7 +34,7 @@
 
     {"id": "amazon-ca", "name": "Amazon", "domain": "amazon.ca", "category": "Marketplace", "departments": ["Electronics", "Home"], "url": "https://www.amazon.ca", "scope": "local", "countries": ["CA"]},
     {"id": "walmart-ca", "name": "Walmart", "domain": "walmart.ca", "category": "General merchandise", "departments": ["Grocery", "Home", "Electronics"], "url": "https://www.walmart.ca", "scope": "local", "countries": ["CA"]},
-    {"id": "bestbuy-ca", "name": "Best Buy", "domain": "bestbuy.ca", "category": "Electronics", "departments": ["Computers", "Phones", "TVs"], "url": "https://www.bestbuy.ca", "scope": "local", "countries": ["CA"]},
+    {"id": "bestbuy-ca", "name": "Best Buy Canada", "domain": "bestbuy.ca", "category": "Electronics", "departments": ["Computers", "Phones", "TVs"], "url": "https://www.bestbuy.ca", "scope": "local", "countries": ["CA"]},
     {"id": "canadiantire", "name": "Canadian Tire", "domain": "canadiantire.ca", "category": "General merchandise", "departments": ["Auto", "Home", "Sports"], "url": "https://www.canadiantire.ca", "scope": "local", "countries": ["CA"]},
     {"id": "costco-ca", "name": "Costco", "domain": "costco.ca", "category": "Warehouse club", "departments": ["Grocery", "Electronics"], "url": "https://www.costco.ca", "scope": "local", "countries": ["CA"]},
     {"id": "hudsonsbay", "name": "Hudson's Bay", "domain": "thebay.com", "category": "Department store", "departments": ["Apparel", "Home", "Beauty"], "url": "https://www.thebay.com", "scope": "local", "countries": ["CA"]},

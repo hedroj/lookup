@@ -115,6 +115,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
     ref.watch(watchersProvider);
     _hydrate();
     final stores = ref.watch(catalogProvider).valueOrNull ?? const <Store>[];
+    final liveStoreIds = ref.watch(liveStoreIdsProvider).valueOrNull ?? const {};
     final editing = widget.watcherId != null;
     if (editing && !_loaded) {
       return Scaffold(
@@ -238,6 +239,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
             StoreChecklist(
               stores: stores,
               selected: _stores,
+              liveStoreIds: liveStoreIds,
               onChanged: (id, selected) {
                 setState(() {
                   if (selected) {

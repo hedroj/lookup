@@ -156,6 +156,17 @@ def _extra_images(item: dict[str, Any], primary: str) -> list[str]:
     return urls
 
 
+def _search_limit(requested: int | None = None) -> int:
+    _ensure_env()
+    if requested is not None:
+        return max(1, min(int(requested), 200))
+    raw = os.getenv("EBAY_SEARCH_LIMIT", "50").strip()
+    try:
+        return max(1, min(int(raw), 200))
+    except ValueError:
+        return 50
+
+
 def _search_filter(country: str) -> str:
     code = (country or "US").upper()
     return f"buyingOptions:{{FIXED_PRICE}},deliveryCountry:{code}"
@@ -204,9 +215,9 @@ def _does_not_ship_to(locations: dict[str, Any] | None, country: str) -> bool:
     return bool(include_ids) and not worldwide and code not in include_ids
 
 
-def _ship_to_by_id(token: str, item_ids: list[str]) -> dict[str, Any]:
+def _ship_to_by_id(token: str, item_ids: list[str], *, limit: int = 50) -> dict[str, Any]:
     """item_summary omits ship-to rules; getItem includes them. Batch getItems is 403 on this keyset."""
-    ids = [item_id for item_id in item_ids if item_id]
+    ids = [item_id for item_id in item_ids if item_id][:limit]
     if not ids:
         return {}
 
@@ -229,7 +240,7 @@ def _ship_to_by_id(token: str, item_ids: list[str]) -> dict[str, Any]:
 
     found: dict[str, Any] = {}
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for item_id, locations in pool.map(load, ids[:20]):
+        for item_id, locations in pool.map(load, ids):
             if locations:
                 found[item_id] = locations
     return found
@@ -301,18 +312,19 @@ def _best_offer(item: dict[str, Any]) -> bool:
 def search_listings(
     query: str,
     country: str,
-    limit: int = 20,
+    limit: int | None = None,
     match_mode: str | None = None,
 ) -> list[dict[str, Any]] | None:
     """Return live eBay listings, or None if this environment is not configured."""
     if not is_configured():
         return None
+    page_size = _search_limit(limit)
     token = _access_token()
     response = httpx.get(
         f"https://{ebay_host()}/buy/browse/v1/item_summary/search",
         params={
             "q": ebay_search_query(query, match_mode),
-            "limit": str(limit),
+            "limit": str(page_size),
             "filter": _search_filter(country),
         },
         headers={
@@ -327,6 +339,7 @@ def search_listings(
     locations = _ship_to_by_id(
         token,
         [str(item.get("itemId") or "") for item in items],
+        limit=page_size,
     )
     mapped: list[dict[str, Any]] = []
     for item in items:

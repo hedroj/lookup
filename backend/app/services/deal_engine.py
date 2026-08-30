@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import hashlib
 import json
-import random
 from datetime import datetime
 from urllib.parse import quote_plus
 
@@ -11,38 +9,13 @@ from sqlalchemy.orm import Session
 from app.models import AppNotification, Deal, Store, StorePreference, Watcher, new_id
 from app.services.country import resolve_country
 from app.services import ebay as ebay_api
+from app.services import etsy as etsy_api
 from app.services.query_match import (
     MATCH_FULL_SENTENCE,
     normalize_match_mode,
     title_matches_query,
 )
 from app.services.store_catalog import catalog_for_country
-
-# Demo product templates mixed with the user's query so results look like
-# a real catalog scan rather than a single identical listing per store.
-_VARIANTS = [
-    "{query}",
-    "{query} — Refurb Certified",
-    "{query} (Latest Generation)",
-    "Open-Box {query}",
-    "{query} Bundle",
-    "Premium {query}",
-    "{query} with 2-Year Protection",
-]
-
-_IMAGE_COLORS = [
-    "1B2A4A",
-    "0E7C66",
-    "C45C26",
-    "3D5A80",
-    "6B4C9A",
-    "B23A48",
-]
-
-
-def _rng(seed: str) -> random.Random:
-    digest = hashlib.sha256(seed.encode("utf-8")).hexdigest()
-    return random.Random(int(digest[:16], 16))
 
 
 def _search_url(store: Store, query: str) -> str:
@@ -54,11 +27,23 @@ def _search_url(store: Store, query: str) -> str:
         return f"https://www.{store.domain}/search?q={q}"
     if "ebay." in domain:
         return f"https://www.{store.domain}/sch/i.html?_nkw={q}"
+    if "etsy." in domain:
+        return f"https://www.etsy.com/search?q={q}"
     if "aliexpress." in domain:
         return f"https://www.aliexpress.com/wholesale?SearchText={q}"
     if "flipkart." in domain:
         return f"https://www.flipkart.com/search?q={q}"
     return f"{store.url.rstrip('/')}/search?q={q}"
+
+
+_IMAGE_COLORS = [
+    "1B2A4A",
+    "0E7C66",
+    "C45C26",
+    "3D5A80",
+    "6B4C9A",
+    "B23A48",
+]
 
 
 def _placeholder_image(title: str) -> str:
@@ -67,10 +52,8 @@ def _placeholder_image(title: str) -> str:
     return f"https://placehold.co/640x480/{color}/F4E7C3/png?text={label}"
 
 
-def _base_price(query: str) -> float:
-    rng = _rng(f"base|{query.lower()}")
-    length_boost = min(len(query), 40) * 2.5
-    return round(rng.uniform(29, 280) + length_boost, 2)
+def _not_connected_reason(store: Store) -> str:
+    return f"{store.name} is not connected yet."
 
 
 def monitored_store_ids(db: Session, user_id: str) -> list[str]:
@@ -155,6 +138,129 @@ def _empty_deal(watcher: Watcher, store: Store, reason: str) -> Deal:
     )
 
 
+def _deals_from_live_items(
+    watcher: Watcher,
+    store: Store,
+    query: str,
+    match_mode: str,
+    items: list[dict],
+) -> tuple[list[Deal], int, int, int]:
+    added = 0
+    title_hits = 0
+    deals: list[Deal] = []
+    mode = normalize_match_mode(match_mode)
+    for item in items:
+        current = item["currentPrice"] or 0
+        original = item["originalPrice"] or current
+        discount = item["discountPercent"]
+        if mode == MATCH_FULL_SENTENCE and not title_matches_query(
+            item["title"], query, match_mode
+        ):
+            continue
+        title_hits += 1
+        if not _matches_criteria(watcher, current, discount):
+            continue
+        deals.append(
+            Deal(
+                id=new_id(),
+                user_id=watcher.user_id,
+                watcher_id=watcher.id,
+                store_id=store.id,
+                title=item["title"],
+                url=item["url"] or _search_url(store, query),
+                image_url=item["imageUrl"] or _placeholder_image(item["title"]),
+                current_price=current,
+                original_price=original,
+                discount_percent=discount,
+                score=score_deal(
+                    discount=discount,
+                    current=current,
+                    max_price=watcher.max_price,
+                    min_discount=watcher.min_discount_percent,
+                ),
+                is_best=False,
+                is_empty=False,
+                empty_reason="",
+                condition=item.get("condition") or "",
+                shipping_label=item.get("shippingLabel") or "",
+                best_offer=bool(item.get("bestOffer")),
+                extra_image_urls=json.dumps(item.get("extraImageUrls") or []),
+                found_at=datetime.utcnow(),
+            )
+        )
+        added += 1
+    return deals, added, title_hits, added
+
+
+def _live_listings_no_match_reason(
+    store: Store,
+    watcher: Watcher,
+    match_mode: str,
+    *,
+    title_hits: int,
+    criteria_hits: int,
+) -> str:
+    if (
+        title_hits == 0
+        and normalize_match_mode(match_mode) == MATCH_FULL_SENTENCE
+    ):
+        return f"{store.name} had listings, but none used your full sentence."
+    if title_hits > 0 and criteria_hits == 0:
+        parts: list[str] = []
+        if watcher.min_discount_percent > 0:
+            parts.append(f"min {watcher.min_discount_percent:.0f}% off")
+        if watcher.max_price is not None:
+            parts.append(f"max ${watcher.max_price:.0f}")
+        criteria = " and ".join(parts) if parts else "your price criteria"
+        return (
+            f"{store.name} found {title_hits} listing{'s' if title_hits != 1 else ''}, "
+            f"but none met {criteria}. Most eBay results show 0% off when there is no sale price."
+        )
+    return f"{store.name} had listings, but none matched this watcher."
+
+
+def _append_live_store_results(
+    generated: list[Deal],
+    watcher: Watcher,
+    store: Store,
+    query: str,
+    match_mode: str,
+    items: list[dict] | None,
+    *,
+    configured: bool,
+    not_configured_reason: str,
+    search_failed_reason: str,
+    empty_catalog_reason: str,
+) -> None:
+    if not configured:
+        generated.append(_empty_deal(watcher, store, not_configured_reason))
+        return
+    if items is None:
+        generated.append(_empty_deal(watcher, store, search_failed_reason))
+        return
+    if not items:
+        generated.append(_empty_deal(watcher, store, empty_catalog_reason))
+        return
+    deals, added, title_hits, criteria_hits = _deals_from_live_items(
+        watcher, store, query, match_mode, items
+    )
+    generated.extend(deals)
+    if added == 0:
+        generated.append(
+            _empty_deal(
+                watcher,
+                store,
+                _live_listings_no_match_reason(
+                    store,
+                    watcher,
+                    match_mode,
+                    title_hits=title_hits,
+                    criteria_hits=criteria_hits,
+                ),
+            )
+        )
+
+
 def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
     """Run a store scan for this watcher and persist matches.
 
@@ -178,153 +284,98 @@ def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
     query = watcher.query.strip()
     match_mode = normalize_match_mode(getattr(watcher, "match_mode", None))
     country = resolve_country(db, watcher.user_id)
-    base = _base_price(query)
     generated: list[Deal] = []
 
     for store in stores:
-        added_for_store = 0
         if store.id == "ebay" or store.domain.lower().startswith("ebay."):
+            live: list[dict] | None = []
             if not ebay_api.is_configured():
-                generated.append(
-                    _empty_deal(
-                        watcher,
-                        store,
-                        f"{store.name} API keys are not configured for {ebay_api.ebay_env()}.",
-                    )
-                )
-                continue
-            try:
-                live = ebay_api.search_listings(query, country, match_mode=match_mode) or []
-            except Exception as exc:
-                print(f"eBay {ebay_api.ebay_env()} search failed: {exc}")
-                generated.append(
-                    _empty_deal(
-                        watcher,
-                        store,
-                        f"{store.name} search failed in {ebay_api.ebay_env()}.",
-                    )
-                )
-                continue
-            if not live:
-                generated.append(
-                    _empty_deal(
-                        watcher,
-                        store,
-                        f"{store.name} has no listings that ship to {ebay_api._country_name(country)}.",
-                    )
-                )
-                continue
-            for item in live:
-                current = item["currentPrice"] or 0
-                original = item["originalPrice"] or current
-                discount = item["discountPercent"]
-                if match_mode == MATCH_FULL_SENTENCE and not title_matches_query(
-                    item["title"], query, match_mode
-                ):
-                    continue
-                if not _matches_criteria(watcher, current, discount):
-                    continue
-                generated.append(
-                    Deal(
-                        id=new_id(),
-                        user_id=watcher.user_id,
-                        watcher_id=watcher.id,
-                        store_id=store.id,
-                        title=item["title"],
-                        url=item["url"] or _search_url(store, query),
-                        image_url=item["imageUrl"] or _placeholder_image(item["title"]),
-                        current_price=current,
-                        original_price=original,
-                        discount_percent=discount,
-                        score=score_deal(
-                            discount=discount,
-                            current=current,
-                            max_price=watcher.max_price,
-                            min_discount=watcher.min_discount_percent,
-                        ),
-                        is_best=False,
-                        is_empty=False,
-                        empty_reason="",
-                        condition=item.get("condition") or "",
-                        shipping_label=item.get("shippingLabel") or "",
-                        best_offer=bool(item.get("bestOffer")),
-                        extra_image_urls=json.dumps(item.get("extraImageUrls") or []),
-                        found_at=datetime.utcnow(),
-                    )
-                )
-                added_for_store += 1
-            if added_for_store == 0:
-                reason = (
-                    f"{store.name} had listings, but none used your full sentence."
-                    if match_mode == MATCH_FULL_SENTENCE
-                    else f"{store.name} had listings, but none matched this watcher."
-                )
-                generated.append(_empty_deal(watcher, store, reason))
-            continue
-        rng = _rng(f"{watcher.id}|{store.id}|{query.lower()}|{datetime.utcnow().date().isoformat()}")
-        listings = rng.randint(1, 3)
-        for i in range(listings):
-            variant = _VARIANTS[rng.randint(0, len(_VARIANTS) - 1)].format(query=query)
-            if i > 0:
-                variant = f"{variant} — {store.name} Exclusive"
-            store_bias = 1.0
-            if store.id.startswith("amazon") or "ebay" in store.id or "aliexpress" in store.id:
-                store_bias = 0.9
-            elif any(key in store.id for key in ("costco", "walmart", "tesco", "lidl")):
-                store_bias = 0.86
-            elif any(key in store.id for key in ("apple", "nike", "nordstrom", "johnlewis")):
-                store_bias = 1.16
+                live = None
             else:
-                store_bias = {
-                    "target": 0.95,
-                    "bestbuy-us": 1.02,
-                    "bestbuy-ca": 1.02,
-                    "newegg": 0.97,
-                    "flipkart": 0.88,
-                    "noon": 0.92,
-                }.get(store.id, 1.0)
-            original = round(base * store_bias * rng.uniform(0.95, 1.35), 2)
-            discount = round(rng.uniform(4, 48), 1)
-            if rng.random() < 0.22:
-                discount = round(rng.uniform(28, 62), 1)
-            current = round(original * (1 - discount / 100), 2)
-            if current < 5:
-                current = 5.0
-            if not _matches_criteria(watcher, current, discount):
-                continue
-            generated.append(
-                Deal(
-                    id=new_id(),
-                    user_id=watcher.user_id,
-                    watcher_id=watcher.id,
-                    store_id=store.id,
-                    title=variant,
-                    url=_search_url(store, query),
-                    image_url=_placeholder_image(variant),
-                    current_price=current,
-                    original_price=original,
-                    discount_percent=discount,
-                    score=score_deal(
-                        discount=discount,
-                        current=current,
-                        max_price=watcher.max_price,
-                        min_discount=watcher.min_discount_percent,
-                    ),
-                    is_best=False,
-                    is_empty=False,
-                    empty_reason="",
-                    found_at=datetime.utcnow(),
-                )
-            )
-            added_for_store += 1
-        if added_for_store == 0:
-            generated.append(
-                _empty_deal(
+                try:
+                    live = ebay_api.search_listings(query, country, match_mode=match_mode) or []
+                except Exception as exc:
+                    print(f"eBay {ebay_api.ebay_env()} search failed: {exc}")
+                    live = None
+            if live is None:
+                _append_live_store_results(
+                    generated,
                     watcher,
                     store,
-                    f"{store.name} had no listings that matched this watcher.",
+                    query,
+                    match_mode,
+                    None,
+                    configured=ebay_api.is_configured(),
+                    not_configured_reason=(
+                        f"{store.name} API keys are not configured for {ebay_api.ebay_env()}."
+                    ),
+                    search_failed_reason=f"No listings from {store.name} this time.",
+                    empty_catalog_reason=(
+                        f"{store.name} has no listings that ship to {ebay_api._country_name(country)}."
+                    ),
                 )
-            )
+            else:
+                _append_live_store_results(
+                    generated,
+                    watcher,
+                    store,
+                    query,
+                    match_mode,
+                    live,
+                    configured=True,
+                    not_configured_reason="",
+                    search_failed_reason="",
+                    empty_catalog_reason=(
+                        f"{store.name} has no listings that ship to {ebay_api._country_name(country)}."
+                    ),
+                )
+            continue
+        if store.id == "etsy" or store.domain.lower().startswith("etsy."):
+            live_etsy: list[dict] | None = []
+            if not etsy_api.is_configured():
+                live_etsy = None
+            else:
+                try:
+                    live_etsy = (
+                        etsy_api.search_listings(
+                            query,
+                            country,
+                            match_mode=match_mode,
+                            max_price=watcher.max_price,
+                        )
+                        or []
+                    )
+                except Exception as exc:
+                    print(f"Etsy search failed: {exc}")
+                    live_etsy = None
+            if live_etsy is None:
+                _append_live_store_results(
+                    generated,
+                    watcher,
+                    store,
+                    query,
+                    match_mode,
+                    None,
+                    configured=etsy_api.is_configured(),
+                    not_configured_reason=f"{store.name} API keys are not configured.",
+                    search_failed_reason=f"No listings from {store.name} this time.",
+                    empty_catalog_reason=f"{store.name} has no active listings for this search.",
+                )
+            else:
+                _append_live_store_results(
+                    generated,
+                    watcher,
+                    store,
+                    query,
+                    match_mode,
+                    live_etsy,
+                    configured=True,
+                    not_configured_reason="",
+                    search_failed_reason="",
+                    empty_catalog_reason=f"{store.name} has no active listings for this search.",
+                )
+            continue
+        generated.append(_empty_deal(watcher, store, _not_connected_reason(store)))
 
     if not generated:
         return [], 0

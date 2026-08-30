@@ -11,12 +11,14 @@ class AdaptiveDealGrid extends StatelessWidget {
     required this.deals,
     this.minTileWidth = 280,
     this.spacing = 10,
+    this.showWatcherLabel = false,
     this.onTapDeal,
   });
 
   final List<Deal> deals;
   final double minTileWidth;
   final double spacing;
+  final bool showWatcherLabel;
   final void Function(Deal deal)? onTapDeal;
 
   @override
@@ -36,6 +38,7 @@ class AdaptiveDealGrid extends StatelessWidget {
                 width: tileW,
                 child: DealCard(
                   deal: deal,
+                  showWatcherLabel: showWatcherLabel,
                   onTap: onTapDeal == null || deal.isEmpty ? null : () => onTapDeal!(deal),
                 ),
               ),

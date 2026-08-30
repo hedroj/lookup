@@ -97,6 +97,7 @@ class _DiscoverStoresScreenState extends ConsumerState<DiscoverStoresScreen> {
             'In this country',
             ...stores.map((s) => s.category),
           };
+          final liveStoreIds = ref.watch(liveStoreIdsProvider).valueOrNull ?? const {};
           final filtered = stores.where((s) {
             if (_category == null || _category == 'All') return true;
             if (_category == 'Worldwide') return s.isGlobal;
@@ -191,7 +192,7 @@ class _DiscoverStoresScreenState extends ConsumerState<DiscoverStoresScreen> {
                         ),
                         subtitle: Text(
                           '${store.isGlobal ? 'Worldwide' : store.domain} · ${store.departments.join(', ')}'
-                          '${store.id == 'ebay' ? ' · live listings' : ''}',
+                          '${storeStatusSuffix(store, liveStoreIds)}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: lookupMuted, fontSize: 12),

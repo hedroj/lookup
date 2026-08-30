@@ -147,9 +147,11 @@ class DealDetailScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 28),
           Text(
-            deal.ebayEnv == null
-                ? 'This listing is a demo match from Lookup’s deal engine. Opening the store takes you to that retailer’s search for your watcher.'
-                : 'Live eBay listing. Opening the store takes you to this item.',
+            deal.ebayEnv != null
+                ? 'Live eBay listing. Opening the store takes you to this item.'
+                : deal.storeId == 'etsy'
+                    ? 'Live Etsy listing. Opening the store takes you to this item.'
+                    : 'Opening the store takes you to this item.',
             style: const TextStyle(color: lookupMuted, height: 1.45),
           ),
           const SizedBox(height: 24),
