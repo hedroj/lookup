@@ -32,7 +32,7 @@ void main() {
     );
 
     expect(find.text('AirPods Bundle'), findsOneWidget);
-    expect(find.text('BEST DEAL'), findsOneWidget);
+    expect(find.text('BEST'), findsOneWidget);
     expect(find.text('34% off'), findsOneWidget);
     expect(find.text('SANDBOX'), findsNothing);
     expect(find.text('PRODUCTION'), findsNothing);
@@ -69,7 +69,7 @@ void main() {
       ),
     );
 
-    expect(find.text('No listings from eBay'), findsOneWidget);
+    expect(find.text('No listings'), findsOneWidget);
     expect(find.text('eBay returned no listings in sandbox.'), findsOneWidget);
     expect(find.text('SANDBOX'), findsOneWidget);
     expect(find.text('PRODUCTION'), findsNothing);
@@ -77,7 +77,7 @@ void main() {
     expect(find.text('34% off'), findsNothing);
   });
 
-  testWidgets('DealCard shows PRODUCTION on a live eBay listing', (tester) async {
+  testWidgets('DealCard hides PRODUCTION badge on live eBay listings', (tester) async {
     final deal = Deal(
       id: 'd-ebay',
       watcherId: 'w1',
@@ -108,7 +108,7 @@ void main() {
     );
 
     expect(find.text('AirPods Pro'), findsOneWidget);
-    expect(find.text('PRODUCTION'), findsOneWidget);
+    expect(find.text('PRODUCTION'), findsNothing);
     expect(find.text('SANDBOX'), findsNothing);
     expect(find.text('Used'), findsOneWidget);
     expect(find.text('Best Offer'), findsOneWidget);

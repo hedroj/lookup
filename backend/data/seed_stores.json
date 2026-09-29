@@ -23,7 +23,7 @@
     {"id": "samsung", "name": "Samsung", "domain": "samsung.com", "category": "Electronics", "departments": ["Phones", "TVs", "Appliances"], "url": "https://www.samsung.com", "scope": "global", "countries": ["*"]},
 
     {"id": "amazon-us", "name": "Amazon", "domain": "amazon.com", "category": "Marketplace", "departments": ["Electronics", "Home", "Grocery"], "url": "https://www.amazon.com", "scope": "local", "countries": ["US"]},
-    {"id": "walmart-us", "name": "Walmart", "domain": "walmart.com", "category": "General merchandise", "departments": ["Grocery", "Home", "Electronics"], "url": "https://www.walmart.com", "scope": "local", "countries": ["US"]},
+    {"id": "walmart-us", "name": "Walmart US", "domain": "walmart.com", "category": "General merchandise", "departments": ["Grocery", "Home", "Electronics"], "url": "https://www.walmart.com", "scope": "local", "countries": ["US", "CA"]},
     {"id": "target", "name": "Target", "domain": "target.com", "category": "General merchandise", "departments": ["Home", "Apparel", "Grocery"], "url": "https://www.target.com", "scope": "local", "countries": ["US"]},
     {"id": "bestbuy-us", "name": "Best Buy US", "domain": "bestbuy.com", "category": "Electronics", "departments": ["Computers", "Phones", "TVs"], "url": "https://www.bestbuy.com", "scope": "local", "countries": ["US", "CA"]},
     {"id": "homedepot", "name": "Home Depot", "domain": "homedepot.com", "category": "Home improvement", "departments": ["Tools", "Appliances", "Garden"], "url": "https://www.homedepot.com", "scope": "local", "countries": ["US"]},

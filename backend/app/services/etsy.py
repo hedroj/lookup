@@ -79,6 +79,35 @@ def _listing_image(listing: dict[str, Any]) -> str:
     return ""
 
 
+def _fetch_listing_images(listing_ids: list[Any]) -> dict[str, list[dict[str, Any]]]:
+    """Etsy search results omit images; batch-fetch them by listing id."""
+    ids = [str(listing_id) for listing_id in listing_ids if listing_id]
+    if not ids:
+        return {}
+
+    headers = _api_key_header()
+    images_by_id: dict[str, list[dict[str, Any]]] = {}
+    for start in range(0, len(ids), 100):
+        chunk = ids[start : start + 100]
+        response = httpx.get(
+            f"{_API_BASE}/listings/batch",
+            params={"listing_ids": ",".join(chunk), "includes": "Images"},
+            headers=headers,
+            timeout=20,
+            verify=_ssl_verify(),
+        )
+        response.raise_for_status()
+        for listing in response.json().get("results") or []:
+            if not isinstance(listing, dict):
+                continue
+            listing_id = str(listing.get("listing_id") or "")
+            if listing_id:
+                images_by_id[listing_id] = [
+                    image for image in (listing.get("images") or []) if isinstance(image, dict)
+                ]
+    return images_by_id
+
+
 def _listing_url(listing: dict[str, Any]) -> str:
     url = str(listing.get("url") or "").strip()
     if url:
@@ -126,7 +155,6 @@ def search_listings(
         "keywords": ebay_search_query(query, match_mode),
         "limit": min(max(limit, 1), 100),
         "sort_on": "score",
-        "includes": "Images",
     }
     if max_price is not None and max_price > 0:
         params["max_price"] = max_price
@@ -138,16 +166,22 @@ def search_listings(
         verify=_ssl_verify(),
     )
     response.raise_for_status()
+    raw_listings = [
+        listing for listing in (response.json().get("results") or []) if isinstance(listing, dict)
+    ]
+    images_by_id = _fetch_listing_images(
+        [listing.get("listing_id") for listing in raw_listings],
+    )
     mapped: list[dict[str, Any]] = []
-    for listing in response.json().get("results") or []:
-        if not isinstance(listing, dict):
-            continue
+    for listing in raw_listings:
+        listing_id = str(listing.get("listing_id") or "")
+        listing_with_images = {**listing, "images": images_by_id.get(listing_id, [])}
         current = _money(listing.get("price"))
         original = _money(listing.get("original_price")) or current
         if original < current:
             original = current
         discount = 0.0 if original <= 0 else round((1 - current / original) * 100, 1)
-        image = _listing_image(listing)
+        image = _listing_image(listing_with_images)
         mapped.append(
             {
                 "title": str(listing.get("title") or query).strip(),
@@ -159,7 +193,7 @@ def search_listings(
                 "condition": "",
                 "shippingLabel": "",
                 "bestOffer": False,
-                "extraImageUrls": _extra_images(listing, image),
+                "extraImageUrls": _extra_images(listing_with_images, image),
             }
         )
     return mapped

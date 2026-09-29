@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/async_error_view.dart';
+import '../utils/user_errors.dart';
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
@@ -18,7 +20,14 @@ class NotificationsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Deal alerts')),
       body: alerts.when(
         loading: () => const Center(child: CircularProgressIndicator(color: lookupLime)),
-        error: (e, _) => Center(child: Text('Could not load alerts: $e')),
+        error: (e, st) {
+          logAppError('alerts', e, st);
+          return AsyncErrorView(
+            error: e,
+            title: "Couldn't load alerts.",
+            onRetry: () => ref.read(alertsProvider.notifier).refresh(),
+          );
+        },
         data: (items) {
           if (items.isEmpty) {
             return const Center(

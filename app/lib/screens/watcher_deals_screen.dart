@@ -6,7 +6,9 @@ import '../models/watcher.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import '../utils/deal_feed.dart';
+import '../utils/user_errors.dart';
 import '../widgets/adaptive_deal_grid.dart';
+import '../widgets/async_error_view.dart';
 
 class WatcherDealsScreen extends ConsumerStatefulWidget {
   const WatcherDealsScreen({
@@ -34,13 +36,12 @@ class _WatcherDealsScreenState extends ConsumerState<WatcherDealsScreen> {
       if (!mounted) return;
       await ref.read(dealsProvider.notifier).refresh();
       await announceBestDeals(ref, before);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Scan timed out or the API is unreachable. '
-            'Check that backend is running on port 8000, then try again.',
+            userErrorMessage(e, fallback: "Scan couldn't finish. Try again in a moment."),
           ),
         ),
       );
@@ -108,7 +109,14 @@ class _WatcherDealsScreenState extends ConsumerState<WatcherDealsScreen> {
       ),
       body: deals.when(
         loading: () => const Center(child: CircularProgressIndicator(color: lookupLime)),
-        error: (e, _) => Center(child: Text('Could not load deals: $e')),
+        error: (e, st) {
+          logAppError('watcher-deals', e, st);
+          return AsyncErrorView(
+            error: e,
+            title: "Couldn't load deals.",
+            onRetry: () => ref.read(dealsProvider.notifier).refresh(),
+          );
+        },
         data: (items) {
           final feed = buildDealFeed(
             deals: items.where((deal) => deal.watcherId == activeWatcher.id).toList(),

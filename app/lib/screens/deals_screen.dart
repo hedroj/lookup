@@ -8,6 +8,7 @@ import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import '../utils/deal_feed.dart';
 import '../widgets/watcher_deals_panel.dart';
+import '../widgets/async_error_view.dart';
 
 class DealsScreen extends ConsumerWidget {
   const DealsScreen({super.key});
@@ -15,31 +16,63 @@ class DealsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final deals = ref.watch(dealsProvider);
+    final dealItems = deals.valueOrNull;
     final watchers = ref.watch(watchersProvider).valueOrNull ?? const [];
     final catalog = ref.watch(catalogProvider).valueOrNull ?? const [];
+    final scanningIds = ref.watch(scanningWatcherIdsProvider);
+
+    if (dealItems == null && deals.isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Ranked deals')),
+        body: const Center(child: CircularProgressIndicator(color: lookupLime)),
+      );
+    }
+
+    if (deals.hasError && dealItems == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Ranked deals')),
+        body: AsyncErrorView(
+          error: deals.error!,
+          title: "Couldn't load deals.",
+          onRetry: () => ref.read(dealsProvider.notifier).refresh(),
+        ),
+      );
+    }
+
+    final items = dealItems ?? const <Deal>[];
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Ranked deals'),
         actions: [
-          IconButton(
-            tooltip: 'Scan all watchers',
-            onPressed: watchers.isEmpty
-                ? null
-                : () async {
-                    final before = ref.read(alertsProvider).valueOrNull ?? const [];
-                    await ref.read(watchersProvider.notifier).scanAll();
-                    if (!context.mounted) return;
-                    await announceBestDeals(ref, before);
-                  },
-            icon: const Icon(Icons.radar),
-          ),
+          if (scanningIds.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: lookupLime),
+                ),
+              ),
+            )
+          else
+            IconButton(
+              tooltip: 'Scan all watchers',
+              onPressed: watchers.isEmpty
+                  ? null
+                  : () async {
+                      final before = ref.read(alertsProvider).valueOrNull ?? const [];
+                      await ref.read(watchersProvider.notifier).scanAll();
+                      if (!context.mounted) return;
+                      await announceBestDeals(ref, before);
+                    },
+              icon: const Icon(Icons.radar),
+            ),
         ],
       ),
-      body: deals.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: lookupLime)),
-        error: (e, _) => Center(child: Text('Could not load deals: $e')),
-        data: (items) {
+      body: Builder(
+        builder: (context) {
           final ebayEnv = ref.watch(ebayStatusProvider).valueOrNull?.env;
           final activeWatchers = watchers.where((w) => w.active).toList();
           final sections = [

@@ -19,106 +19,95 @@ class DealCard extends StatelessWidget {
   final bool showWatcherLabel;
   final VoidCallback? onTap;
 
+  static const _thumbSize = 76.0;
+
   @override
   Widget build(BuildContext context) {
     if (deal.isEmpty) {
-      return Card(
+      return _EmptyDealCard(deal: deal, showWatcherLabel: showWatcherLabel);
+    }
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _StoreMark(name: deal.storeName, id: deal.storeId),
-              const SizedBox(width: 14),
+              _DealThumbFrame(
+                deal: deal,
+                size: _thumbSize,
+                showDiscountBadge: deal.discountPercent > 0,
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            deal.storeName,
-                            style: const TextStyle(
-                              color: lookupMuted,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.4,
-                            ),
-                          ),
-                        ),
-                        if (deal.ebayEnv != null) EbayEnvBadge(env: deal.ebayEnv!),
-                      ],
-                    ),
+                    _DealCardMetaRow(deal: deal),
                     if (showWatcherLabel && deal.watcherQuery.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
-                        'Watcher · ${deal.watcherQuery}',
+                        deal.watcherQuery,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: lookupLime,
-                          fontSize: 11,
+                          fontSize: 10,
                           fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
                         ),
                       ),
                     ],
                     const SizedBox(height: 4),
                     Text(
-                      'No listings from ${deal.storeName}',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.25),
+                      deal.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        height: 1.3,
+                        letterSpacing: -0.1,
+                      ),
                     ),
+                    if (deal.condition.isNotEmpty ||
+                        deal.displayShippingLabel.isNotEmpty ||
+                        deal.bestOffer) ...[
+                      const SizedBox(height: 6),
+                      DealFacts(deal: deal, compact: true),
+                    ],
                     const SizedBox(height: 8),
-                    Text(
-                      deal.emptyReason.isEmpty
-                          ? 'Nothing matched ${deal.criteriaLabel}.'
-                          : deal.emptyReason,
-                      style: const TextStyle(color: lookupMuted, height: 1.4, fontSize: 13),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      deal.criteriaLabel,
-                      style: const TextStyle(color: lookupLime, fontWeight: FontWeight.w700, fontSize: 12),
-                    ),
+                    _DealPriceRow(deal: deal),
                   ],
                 ),
               ),
             ],
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
+}
+
+class _EmptyDealCard extends StatelessWidget {
+  const _EmptyDealCard({required this.deal, required this.showWatcherLabel});
+
+  final Deal deal;
+  final bool showWatcherLabel;
+
+  @override
+  Widget build(BuildContext context) {
     return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              height: 168,
-              width: double.infinity,
-              child: deal.imageUrl.isEmpty
-                  ? ColoredBox(
-                      color: lookupLine,
-                      child: Center(
-                        child: _StoreMark(name: deal.storeName, id: deal.storeId, radius: 28),
-                      ),
-                    )
-                  : NetworkPhoto(
-                      url: deal.imageUrl,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      height: 168,
-                      error: ColoredBox(
-                        color: lookupLine,
-                        child: Center(
-                          child: _StoreMark(name: deal.storeName, id: deal.storeId, radius: 28),
-                        ),
-                      ),
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            _StoreMark(name: deal.storeName, id: deal.storeId, radius: 18),
+            const SizedBox(width: 10),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -127,107 +116,44 @@ class DealCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           deal.storeName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: lookupMuted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.4,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.35,
                           ),
                         ),
                       ),
-                      if (deal.ebayEnv != null) ...[
-                        EbayEnvBadge(env: deal.ebayEnv!),
-                        const SizedBox(width: 6),
-                      ],
-                      if (deal.isBest)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: lookupLime,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                            child: const Text(
-                              'BEST DEAL',
-                            style: TextStyle(
-                              color: lookupOnLime,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                        ),
+                      if (deal.ebayEnv != null) EbayEnvBadge(env: deal.ebayEnv!),
                     ],
                   ),
                   if (showWatcherLabel && deal.watcherQuery.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
-                      'Watcher · ${deal.watcherQuery}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      deal.watcherQuery,
                       style: const TextStyle(
                         color: lookupLime,
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
+                  const SizedBox(height: 3),
+                  Text(
+                    'No listings',
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1.25),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    deal.emptyReason.isEmpty
+                        ? 'Nothing matched ${deal.criteriaLabel}.'
+                        : deal.emptyReason,
+                    style: const TextStyle(color: lookupMuted, height: 1.35, fontSize: 12),
+                  ),
                   const SizedBox(height: 6),
                   Text(
-                    deal.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      height: 1.25,
-                    ),
-                  ),
-                  if (deal.condition.isNotEmpty ||
-                      deal.displayShippingLabel.isNotEmpty ||
-                      deal.bestOffer) ...[
-                    const SizedBox(height: 8),
-                    DealFacts(deal: deal),
-                  ],
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        _currency.format(deal.currentPrice),
-                        style: const TextStyle(
-                          color: lookupMint,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        _currency.format(deal.originalPrice),
-                        style: const TextStyle(
-                          color: lookupMuted,
-                          fontSize: 13,
-                          decoration: TextDecoration.lineThrough,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: lookupGold,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '${deal.discountPercent.round()}% off',
-                          style: const TextStyle(
-                            color: lookupOnLime,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
+                    deal.criteriaLabel,
+                    style: const TextStyle(color: lookupLime, fontWeight: FontWeight.w700, fontSize: 11),
                   ),
                 ],
               ),
@@ -239,50 +165,254 @@ class DealCard extends StatelessWidget {
   }
 }
 
-class DealFacts extends StatelessWidget {
-  const DealFacts({super.key, required this.deal});
+class _DealThumbFrame extends StatelessWidget {
+  const _DealThumbFrame({
+    required this.deal,
+    required this.size,
+    this.showDiscountBadge = false,
+  });
+
+  final Deal deal;
+  final double size;
+  final bool showDiscountBadge;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: lookupLine),
+              color: lookupLine,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(11),
+              child: deal.imageUrl.isEmpty
+                  ? Center(
+                      child: _StoreMark(name: deal.storeName, id: deal.storeId, radius: 16),
+                    )
+                  : NetworkPhoto(
+                      url: deal.imageUrl,
+                      fit: BoxFit.cover,
+                      width: size,
+                      height: size,
+                      error: Center(
+                        child: _StoreMark(name: deal.storeName, id: deal.storeId, radius: 16),
+                      ),
+                    ),
+            ),
+          ),
+          if (showDiscountBadge)
+            Positioned(
+              top: -4,
+              right: -4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: lookupGold,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: lookupCard, width: 1.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: lookupInk.withValues(alpha: 0.12),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  '-${deal.discountPercent.round()}%',
+                  style: const TextStyle(
+                    color: lookupOnLime,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 9,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DealCardMetaRow extends StatelessWidget {
+  const _DealCardMetaRow({required this.deal});
 
   final Deal deal;
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+    return Row(
       children: [
-        if (deal.condition.isNotEmpty) DealFactChip(label: deal.condition, color: lookupInk),
+        Expanded(
+          child: Text(
+            deal.storeName.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: lookupMuted,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.55,
+            ),
+          ),
+        ),
+        if (deal.ebayEnv != null) ...[
+          EbayEnvBadge(env: deal.ebayEnv!),
+          const SizedBox(width: 4),
+        ],
+        if (deal.isBest) const _BestDealPill(),
+      ],
+    );
+  }
+}
+
+class _BestDealPill extends StatelessWidget {
+  const _BestDealPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: lookupLime.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: lookupLime.withValues(alpha: 0.35)),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star_rounded, size: 11, color: lookupLime),
+          SizedBox(width: 2),
+          Text(
+            'BEST',
+            style: TextStyle(
+              color: lookupLime,
+              fontSize: 9,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DealPriceRow extends StatelessWidget {
+  const _DealPriceRow({required this.deal});
+
+  final Deal deal;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text(
+          _currency.format(deal.currentPrice),
+          style: const TextStyle(
+            color: lookupMint,
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(width: 6),
+        if (deal.originalPrice > deal.currentPrice)
+          Text(
+            _currency.format(deal.originalPrice),
+            style: const TextStyle(
+              color: lookupMuted,
+              fontSize: 11,
+              decoration: TextDecoration.lineThrough,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        const Spacer(),
+        if (deal.discountPercent > 0)
+          Text(
+            '${deal.discountPercent.round()}% off',
+            style: const TextStyle(
+              color: lookupGold,
+              fontWeight: FontWeight.w800,
+              fontSize: 11,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class DealFacts extends StatelessWidget {
+  const DealFacts({super.key, required this.deal, this.compact = false});
+
+  final Deal deal;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final chipSize = compact ? 10.0 : 12.0;
+    final padding = compact
+        ? const EdgeInsets.symmetric(horizontal: 6, vertical: 2)
+        : const EdgeInsets.symmetric(horizontal: 8, vertical: 4);
+    return Wrap(
+      spacing: compact ? 4 : 6,
+      runSpacing: compact ? 4 : 6,
+      children: [
+        if (deal.condition.isNotEmpty)
+          DealFactChip(label: deal.condition, color: lookupInk, fontSize: chipSize, padding: padding),
         if (deal.displayShippingLabel.isNotEmpty)
           DealFactChip(
             label: deal.displayShippingLabel,
             color: deal.shippingIsCaution ? lookupInk : lookupLime,
+            fontSize: chipSize,
+            padding: padding,
           ),
-        if (deal.bestOffer) const DealFactChip(label: 'Best Offer', color: lookupGold),
+        if (deal.bestOffer)
+          DealFactChip(label: 'Best Offer', color: lookupGold, fontSize: chipSize, padding: padding),
       ],
     );
   }
 }
 
 class DealFactChip extends StatelessWidget {
-  const DealFactChip({super.key, required this.label, required this.color});
+  const DealFactChip({
+    super.key,
+    required this.label,
+    required this.color,
+    this.fontSize = 12,
+    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+  });
 
   final String label;
   final Color color;
+  final double fontSize;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: padding,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(compactRadius(fontSize)),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
       child: Text(
         label,
-        style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12),
+        style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: fontSize),
       ),
     );
   }
+
+  static double compactRadius(double fontSize) => fontSize <= 10 ? 5 : 20;
 }
 
 class EbayEnvBadge extends StatelessWidget {
@@ -293,7 +423,8 @@ class EbayEnvBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final production = env.toLowerCase() == 'production';
-    final color = production ? lookupLime : lookupGold;
+    if (production) return const SizedBox.shrink();
+    final color = lookupGold;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -302,7 +433,7 @@ class EbayEnvBadge extends StatelessWidget {
         border: Border.all(color: color),
       ),
       child: Text(
-        production ? 'PRODUCTION' : 'SANDBOX',
+        'SANDBOX',
         style: TextStyle(
           color: color,
           fontSize: 10,

@@ -195,25 +195,40 @@ class WatchersController extends AsyncNotifier<List<Watcher>> {
   }
 
   Future<ScanResult> scan(String id) async {
-    final api = await _api();
-    final result = await api.scanWatcher(id);
-    await refresh();
-    ref.invalidate(dealsProvider);
-    ref.invalidate(alertsProvider);
-    ref.invalidate(ebayStatusProvider);
-    return result;
+    _setWatcherScanning(ref, id, true);
+    try {
+      final api = await _api();
+      final result = await api.scanWatcher(id);
+      await refresh();
+      await ref.read(dealsProvider.notifier).refresh();
+      ref.invalidate(alertsProvider);
+      ref.invalidate(ebayStatusProvider);
+      return result;
+    } finally {
+      _setWatcherScanning(ref, id, false);
+    }
   }
 
   Future<void> scanAll() async {
     final api = await _api();
     final current = await api.listWatchers();
-    for (final watcher in current.where((w) => w.active)) {
-      await api.scanWatcher(watcher.id);
+    final active = current.where((w) => w.active).toList();
+    if (active.isEmpty) return;
+
+    _setWatchersScanning(ref, active.map((w) => w.id));
+    try {
+      for (final watcher in active) {
+        await api.scanWatcher(watcher.id);
+        _setWatcherScanning(ref, watcher.id, false);
+        await refresh();
+        await ref.read(dealsProvider.notifier).refresh();
+      }
+      ref.invalidate(alertsProvider);
+      ref.invalidate(ebayStatusProvider);
+    } catch (e) {
+      _setWatchersScanning(ref, const []);
+      rethrow;
     }
-    await refresh();
-    ref.invalidate(dealsProvider);
-    ref.invalidate(alertsProvider);
-    ref.invalidate(ebayStatusProvider);
   }
 
   Future<void> refresh() async {
@@ -235,8 +250,11 @@ class DealsController extends AsyncNotifier<List<Deal>> {
     return api.listDeals();
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool keepPrevious = true}) async {
     ref.invalidate(ebayStatusProvider);
+    if (keepPrevious) {
+      state = const AsyncLoading<List<Deal>>().copyWithPrevious(state);
+    }
     state = await AsyncValue.guard(() async {
       final api = await lookupApi(ref);
       return api.listDeals();
@@ -288,6 +306,23 @@ final unreadCountProvider = Provider<int>((ref) {
 });
 
 final inAppBannerProvider = StateProvider<AppAlert?>((ref) => null);
+
+final scanningWatcherIdsProvider = StateProvider<Set<String>>((ref) => const {});
+
+void _setWatcherScanning(Ref ref, String watcherId, bool scanning) {
+  final notifier = ref.read(scanningWatcherIdsProvider.notifier);
+  final next = {...notifier.state};
+  if (scanning) {
+    next.add(watcherId);
+  } else {
+    next.remove(watcherId);
+  }
+  notifier.state = next;
+}
+
+void _setWatchersScanning(Ref ref, Iterable<String> watcherIds) {
+  ref.read(scanningWatcherIdsProvider.notifier).state = watcherIds.toSet();
+}
 
 final dealByIdProvider = Provider.family<Deal?, String>((ref, id) {
   final deals = ref.watch(dealsProvider).valueOrNull ?? const [];

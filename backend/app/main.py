@@ -10,6 +10,7 @@ from app.db import Base, SessionLocal, engine
 from app.routers import deals, notifications, settings, stores, watchers
 from app.services.ebay import status as ebay_status
 from app.services.etsy import status as etsy_status
+from app.services.walmart import status as walmart_status
 from app.services.live_stores import configured_live_store_ids
 from app.services.store_catalog import migrate_store_columns, seed_stores
 
@@ -49,6 +50,7 @@ def health() -> dict:
         "ok": True,
         "ebay": ebay_status(),
         "etsy": etsy_status(),
+        "walmart": walmart_status(),
         "liveStoreIds": configured_live_store_ids(),
     }
 

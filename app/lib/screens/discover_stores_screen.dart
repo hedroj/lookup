@@ -8,6 +8,8 @@ import '../models/store.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import '../utils/deal_feed.dart';
+import '../utils/user_errors.dart';
+import '../widgets/async_error_view.dart';
 
 class DiscoverStoresScreen extends ConsumerStatefulWidget {
   const DiscoverStoresScreen({super.key});
@@ -78,7 +80,14 @@ class _DiscoverStoresScreenState extends ConsumerState<DiscoverStoresScreen> {
       appBar: AppBar(title: const Text('Discover stores')),
       body: catalog.when(
         loading: () => const Center(child: CircularProgressIndicator(color: lookupLime)),
-        error: (e, _) => Center(child: Text('Could not load stores: $e')),
+        error: (e, st) {
+          logAppError('stores', e, st);
+          return AsyncErrorView(
+            error: e,
+            title: "Couldn't load stores.",
+            onRetry: () => ref.read(catalogProvider.notifier).refresh(),
+          );
+        },
         data: (stores) {
           if (_searching) {
             return const _Searching();

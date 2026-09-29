@@ -165,4 +165,5 @@ Skip publishing and Amazon until there is a real reason (public URL + deeper cat
 - [ ] Best Buy US adapter live
 - [x] Etsy key obtained
 - [x] Etsy adapter live
-- [ ] Walmart US (optional)
+- [ ] Walmart US key obtained
+- [x] Walmart US adapter scaffolded (plug in keys to go live)

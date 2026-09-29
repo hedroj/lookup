@@ -10,6 +10,7 @@ from app.models import AppNotification, Deal, Store, StorePreference, Watcher, n
 from app.services.country import resolve_country
 from app.services import ebay as ebay_api
 from app.services import etsy as etsy_api
+from app.services import walmart as walmart_api
 from app.services.query_match import (
     MATCH_FULL_SENTENCE,
     normalize_match_mode,
@@ -369,6 +370,51 @@ def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                     query,
                     match_mode,
                     live_etsy,
+                    configured=True,
+                    not_configured_reason="",
+                    search_failed_reason="",
+                    empty_catalog_reason=f"{store.name} has no active listings for this search.",
+                )
+            continue
+        if store.id == "walmart-us" or store.domain.lower() == "walmart.com":
+            live_walmart: list[dict] | None = []
+            if not walmart_api.is_configured():
+                live_walmart = None
+            else:
+                try:
+                    live_walmart = (
+                        walmart_api.search_listings(
+                            query,
+                            country,
+                            match_mode=match_mode,
+                            max_price=watcher.max_price,
+                        )
+                        or []
+                    )
+                except Exception as exc:
+                    print(f"Walmart search failed: {exc}")
+                    live_walmart = None
+            if live_walmart is None:
+                _append_live_store_results(
+                    generated,
+                    watcher,
+                    store,
+                    query,
+                    match_mode,
+                    None,
+                    configured=walmart_api.is_configured(),
+                    not_configured_reason=f"{store.name} API keys are not configured.",
+                    search_failed_reason=f"No listings from {store.name} this time.",
+                    empty_catalog_reason=f"{store.name} has no active listings for this search.",
+                )
+            else:
+                _append_live_store_results(
+                    generated,
+                    watcher,
+                    store,
+                    query,
+                    match_mode,
+                    live_walmart,
                     configured=True,
                     not_configured_reason="",
                     search_failed_reason="",

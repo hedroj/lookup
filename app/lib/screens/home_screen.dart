@@ -8,7 +8,10 @@ import '../models/watcher.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import '../utils/deal_feed.dart';
+import '../utils/startup_scan.dart';
+import '../utils/user_errors.dart';
 import '../widgets/adaptive_deal_grid.dart';
+import '../widgets/async_error_view.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -22,6 +25,7 @@ class HomeScreen extends ConsumerWidget {
     final watcherItems = watchers.valueOrNull ?? const [];
     final dealItems = deals.valueOrNull ?? const [];
     final ebayEnv = ref.watch(ebayStatusProvider).valueOrNull?.env;
+    final scanningIds = ref.watch(scanningWatcherIdsProvider);
     final activeWatchers = watcherItems.where((w) => w.active).toList();
     final watcherFeeds = [
       for (final watcher in activeWatchers)
@@ -48,9 +52,18 @@ class HomeScreen extends ConsumerWidget {
           onRefresh: () async {
             await ref.read(catalogProvider.notifier).refresh();
             await ref.read(watchersProvider.notifier).refresh();
-            await ref.read(dealsProvider.notifier).refresh();
             await ref.read(alertsProvider.notifier).refresh();
             ref.invalidate(ebayStatusProvider);
+            final watchers = ref.read(watchersProvider).valueOrNull ?? const [];
+            final deals = ref.read(dealsProvider).valueOrNull ?? const [];
+            for (final watcher in watchersPendingInitialScan(watchers: watchers, deals: deals)) {
+              try {
+                await ref.read(watchersProvider.notifier).scan(watcher.id);
+              } catch (e, st) {
+                logAppError('refresh-scan:${watcher.id}', e, st);
+              }
+            }
+            await ref.read(dealsProvider.notifier).refresh();
           },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
@@ -105,7 +118,15 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 child: watchers.when(
                   loading: () => const _BoxLoader(),
-                  error: (e, _) => Text('Could not load watchers: $e'),
+                  error: (e, st) {
+                    logAppError('watchers', e, st);
+                    return AsyncErrorView(
+                      error: e,
+                      title: "Couldn't load watchers.",
+                      compact: true,
+                      onRetry: () => ref.read(watchersProvider.notifier).refresh(),
+                    );
+                  },
                   data: (items) {
                     if (items.isEmpty) {
                       return const Text(
@@ -129,6 +150,7 @@ class HomeScreen extends ConsumerWidget {
                             watcher: watcher,
                             catalog: catalog,
                             feed: feedFor(watcher),
+                            isScanning: scanningIds.contains(watcher.id),
                             onTapDeal: (deal) => context.push('/deals/${deal.id}'),
                           ),
                           const SizedBox(height: 12),
@@ -158,12 +180,14 @@ class _HomeWatcherInlineDeals extends StatelessWidget {
     required this.watcher,
     required this.catalog,
     required this.feed,
+    required this.isScanning,
     required this.onTapDeal,
   });
 
   final Watcher watcher;
   final List<Store> catalog;
   final DealFeed? feed;
+  final bool isScanning;
   final void Function(Deal deal) onTapDeal;
 
   static const _previewCount = 2;
@@ -171,7 +195,16 @@ class _HomeWatcherInlineDeals extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final feed = this.feed;
-    if (feed == null || (feed.matches.isEmpty && feed.missingStores.isEmpty)) {
+    final hasContent = feed != null && (feed.matches.isNotEmpty || feed.missingStores.isNotEmpty);
+
+    if (!hasContent && isScanning) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 10, left: 4, right: 4),
+        child: _WatcherScanningRow(),
+      );
+    }
+
+    if (!hasContent) {
       return const SizedBox.shrink();
     }
 
@@ -191,6 +224,10 @@ class _HomeWatcherInlineDeals extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (isScanning) ...[
+            const _WatcherScanningRow(),
+            const SizedBox(height: 8),
+          ],
           for (final section in [
             for (final storeId in storeIds)
               _storeSection(
@@ -284,7 +321,6 @@ class _HomeWatcherCard extends ConsumerStatefulWidget {
 class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
   double? _draftOff;
   bool _busy = false;
-  bool _scanning = false;
 
   double get _off {
     final raw = _draftOff ?? widget.watcher.minDiscountPercent;
@@ -292,13 +328,11 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
   }
 
   Future<void> _runScan() async {
-    if (_busy || _scanning) return;
-    setState(() => _scanning = true);
+    if (_busy || ref.read(scanningWatcherIdsProvider).contains(widget.watcher.id)) return;
     try {
       final before = ref.read(alertsProvider).valueOrNull ?? const [];
       await ref.read(watchersProvider.notifier).scan(widget.watcher.id);
       if (!mounted) return;
-      await ref.read(dealsProvider.notifier).refresh();
       await announceBestDeals(ref, before);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -307,20 +341,17 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Scan timed out or the API is unreachable. '
-            'Check that backend is running on port 8000, then try again.',
+            userErrorMessage(e, fallback: "Scan couldn't finish. Try again in a moment."),
           ),
         ),
       );
-    } finally {
-      if (mounted) setState(() => _scanning = false);
     }
   }
 
   Future<void> _commit(double value) async {
-    if (_busy || _scanning) return;
+    if (_busy || ref.read(scanningWatcherIdsProvider).contains(widget.watcher.id)) return;
     if (value.round() == widget.watcher.minDiscountPercent.round()) {
       setState(() => _draftOff = null);
       return;
@@ -343,6 +374,7 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
   @override
   Widget build(BuildContext context) {
     final watcher = widget.watcher;
+    final isScanning = ref.watch(scanningWatcherIdsProvider).contains(watcher.id);
     final stores = effectiveStoreIds(watcher: watcher, catalog: widget.catalog).length;
     return Card(
       child: Padding(
@@ -387,8 +419,8 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
                 ),
                 IconButton(
                   tooltip: 'Scan now',
-                  onPressed: _busy || _scanning ? null : _runScan,
-                  icon: _scanning
+                  onPressed: _busy || isScanning ? null : _runScan,
+                  icon: isScanning
                       ? const SizedBox(
                           width: 20,
                           height: 20,
@@ -406,7 +438,7 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
                     'Min ${_off.round()}% off',
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                   ),
-                  if (_busy || _scanning) ...[
+                  if (_busy || isScanning) ...[
                     const SizedBox(width: 8),
                     const SizedBox(
                       width: 14,
@@ -424,12 +456,34 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
               divisions: 14,
               label: '${_off.round()}%',
               activeColor: lookupLime,
-              onChanged: _busy || _scanning ? null : (v) => setState(() => _draftOff = v),
-              onChangeEnd: _busy || _scanning ? null : _commit,
+              onChanged: _busy || isScanning ? null : (v) => setState(() => _draftOff = v),
+              onChangeEnd: _busy || isScanning ? null : _commit,
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _WatcherScanningRow extends StatelessWidget {
+  const _WatcherScanningRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(strokeWidth: 2, color: lookupLime),
+        ),
+        SizedBox(width: 8),
+        Text(
+          'Searching stores…',
+          style: TextStyle(color: lookupMuted, fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 }

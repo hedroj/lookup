@@ -9,8 +9,8 @@ class AdaptiveDealGrid extends StatelessWidget {
   const AdaptiveDealGrid({
     super.key,
     required this.deals,
-    this.minTileWidth = 280,
-    this.spacing = 10,
+    this.minTileWidth = 300,
+    this.spacing = 8,
     this.showWatcherLabel = false,
     this.onTapDeal,
   });
