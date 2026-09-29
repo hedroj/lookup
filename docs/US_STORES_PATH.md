@@ -162,7 +162,7 @@ Skip publishing and Amazon until there is a real reason (public URL + deeper cat
 - [x] eBay live
 - [x] Phase 0 — demo prices removed / empty rows for non-live stores
 - [ ] Best Buy US key obtained
-- [ ] Best Buy US adapter live
+- [x] Best Buy US adapter built (add `BESTBUY_API_KEY` to go live)
 - [x] Etsy key obtained
 - [x] Etsy adapter live
 - [ ] Walmart US key obtained

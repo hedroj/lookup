@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import AppNotification, Deal, Store, StorePreference, Watcher, new_id
 from app.services.country import resolve_country
+from app.services import bestbuy as bestbuy_api
 from app.services import ebay as ebay_api
 from app.services import etsy as etsy_api
 from app.services import walmart as walmart_api
@@ -420,6 +421,37 @@ def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                     search_failed_reason="",
                     empty_catalog_reason=f"{store.name} has no active listings for this search.",
                 )
+            continue
+        if store.id == "bestbuy-us" or store.domain.lower() == "bestbuy.com":
+            live_bestbuy: list[dict] | None = []
+            if not bestbuy_api.is_configured():
+                live_bestbuy = None
+            else:
+                try:
+                    live_bestbuy = (
+                        bestbuy_api.search_listings(
+                            query,
+                            country,
+                            match_mode=match_mode,
+                            max_price=watcher.max_price,
+                        )
+                        or []
+                    )
+                except Exception as exc:
+                    print(f"Best Buy search failed: {exc}")
+                    live_bestbuy = None
+            _append_live_store_results(
+                generated,
+                watcher,
+                store,
+                query,
+                match_mode,
+                live_bestbuy,
+                configured=bestbuy_api.is_configured(),
+                not_configured_reason=f"{store.name} API key is not configured.",
+                search_failed_reason=f"No listings from {store.name} this time.",
+                empty_catalog_reason=f"{store.name} has no products for this search.",
+            )
             continue
         generated.append(_empty_deal(watcher, store, _not_connected_reason(store)))
 

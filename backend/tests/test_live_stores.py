@@ -20,17 +20,19 @@ def _store(store_id: str) -> Store:
 
 
 class LiveStoresTest(unittest.TestCase):
-    def test_has_live_adapter_for_ebay_etsy_and_walmart_us(self) -> None:
+    def test_has_live_adapter_for_connected_stores(self) -> None:
         self.assertTrue(live_stores.has_live_adapter(_store("ebay")))
         self.assertTrue(live_stores.has_live_adapter(_store("etsy")))
         self.assertTrue(live_stores.has_live_adapter(_store("walmart-us")))
+        self.assertTrue(live_stores.has_live_adapter(_store("bestbuy-us")))
         self.assertFalse(live_stores.has_live_adapter(_store("amazon-us")))
 
+    @patch("app.services.live_stores.bestbuy_api.is_configured", return_value=True)
     @patch("app.services.live_stores.walmart_api.is_configured", return_value=False)
     @patch("app.services.live_stores.ebay_api.is_configured", return_value=True)
     @patch("app.services.live_stores.etsy_api.is_configured", return_value=False)
-    def test_configured_live_store_ids(self, _etsy, _ebay, _walmart) -> None:
-        self.assertEqual(live_stores.configured_live_store_ids(), ["ebay"])
+    def test_configured_live_store_ids(self, _etsy, _ebay, _walmart, _bestbuy) -> None:
+        self.assertEqual(live_stores.configured_live_store_ids(), ["ebay", "bestbuy-us"])
 
 
 if __name__ == "__main__":
