@@ -20,9 +20,9 @@ Related: [RESTART.md](RESTART.md) · [README](../README.md)
 | Priority | Store | Enroll | Catalog | Notes |
 | --- | --- | --- | --- | --- |
 | Done | **eBay** | Developer keys in `backend/.env` | Marketplace | Already live (Browse API) |
-| **1** | **Best Buy US** | [developer.bestbuy.com](https://developer.bestbuy.com/) | Electronics, appliances | Best next retail store |
-| **2** | **Etsy** | [Etsy Developer Portal](https://www.etsy.com/developers/) | Handmade / vintage / niche | Easy keys; weaker for appliances |
-| **3** | **Walmart US** | [Walmart.io Affiliate API](https://walmart.io/apidocs/affiliates/introduction) + Impact publisher ID | Broad retail | More paperwork; `walmart-us` only |
+| **1** (needs key) | **Best Buy US** | [developer.bestbuy.com](https://developer.bestbuy.com/) | Electronics, appliances | Adapter built; best next retail store |
+| Done | **Etsy** | [Etsy Developer Portal](https://www.etsy.com/developers/) | Handmade / vintage / niche | Already live (Open API v3); weaker for appliances |
+| **2** (needs keys) | **Walmart US** | [Walmart.io Affiliate API](https://walmart.io/apidocs/affiliates/introduction) + Impact publisher ID | Broad retail | Adapter built; more paperwork; `walmart-us` only |
 | Later | Amazon | Associates + Creators API | Broad retail | Needs public website/app + sales |
 | Skip | Best Buy CA, Walmart CA, Target, Home Depot, Newegg | — | — | No easy public shopper search API |
 
@@ -30,18 +30,16 @@ Use US catalogs only (`bestbuy.com`, `walmart.com`, eBay US browse). Do **not** 
 
 ---
 
-## Phase 0 — Make the app honest
-
-Before new APIs:
+## Phase 0 — Make the app honest (done)
 
 1. Kill demo price generation for non-live stores.
-2. Non-configured stores return an **empty row** (“API not connected”) instead of fake discounts.
-3. Optionally badge Discover stores: Live / Not connected.
+2. **Hide** stores without a configured API from Discover, the watcher editor, and scans. A store appears as soon as its keys are in `backend/.env`.
+3. A connected store with no matches still returns an **empty row** explaining why.
 4. Keep country detection; allow monitoring US stores from CA, but filter shipping in each adapter.
 
 ---
 
-## Phase 1 — Best Buy US
+## Phase 1 — Best Buy US (adapter built, needs API key)
 
 **Why first:** Closest to eBay wiring, electronics-heavy, enrollment is “get a key.”
 
@@ -78,7 +76,7 @@ backend/.env.example
 
 ---
 
-## Phase 2 — Etsy
+## Phase 2 — Etsy (done)
 
 **Why second:** Easy keys; proves multi-store live path; different catalog from Best Buy.
 
@@ -97,7 +95,7 @@ backend/.env.example
 
 ---
 
-## Phase 3 — Walmart US (optional)
+## Phase 3 — Walmart US (optional; adapter built, needs API keys)
 
 **Why third:** Broad general merchandise; enrollment heavier than Best Buy.
 
@@ -118,8 +116,8 @@ backend/.env.example
 ## Phase 4 — Local polish
 
 - `/health` shows configured flags: `ebay`, `bestbuy`, `etsy`, `walmart`
-- Discover filter: “Show only live stores”
-- Update README: demo engine → live US adapters
+- Discover shows only live stores (done; no filter needed)
+- README describes the live adapters (done)
 - Throttle periodic rescans so Best Buy rate limits are not burned
 
 Still no App Store / Play Store / marketing site required.
@@ -130,10 +128,9 @@ Still no App Store / Play Store / marketing site required.
 
 | When | Focus |
 | --- | --- |
-| First | Phase 0 (kill demos) + apply for Best Buy key |
-| Next | Phase 1 Best Buy adapter + scan/test |
-| After that | Phase 2 Etsy if a second live source is wanted |
-| Later | Phase 3 Walmart US only if eBay + Best Buy feel thin |
+| Done | Phase 0 (demos removed, unconnected stores hidden) + Phase 2 Etsy |
+| Next | Phase 1: get the Best Buy key, then scan/test |
+| Later | Phase 3: get Walmart US keys only if eBay + Etsy + Best Buy feel thin |
 
 ---
 
@@ -151,7 +148,7 @@ search_listings(query, country, match_mode) → list[deal dict] | None
 
 ## Locked decision
 
-**Path: eBay (done) → honest empty stores → Best Buy US → Etsy → maybe Walmart US.**
+**Path: eBay (done) → hide unconnected stores (done) → Etsy (done) → Best Buy US → maybe Walmart US.**
 
 Skip publishing and Amazon until there is a real reason (public URL + deeper catalog).
 
@@ -160,7 +157,7 @@ Skip publishing and Amazon until there is a real reason (public URL + deeper cat
 ## Status checklist
 
 - [x] eBay live
-- [x] Phase 0 — demo prices removed / empty rows for non-live stores
+- [x] Phase 0 — demo prices removed / stores without a configured API hidden
 - [ ] Best Buy US key obtained
 - [x] Best Buy US adapter built (add `BESTBUY_API_KEY` to go live)
 - [x] Etsy key obtained
