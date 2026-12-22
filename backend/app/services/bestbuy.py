@@ -32,6 +32,10 @@ _SHOW_FIELDS = ",".join(
 )
 
 
+class SearchFailed(Exception):
+    """A search did not work. The message never contains the API key or URL."""
+
+
 def _ensure_env() -> None:
     global _dotenv_mtime
     try:
@@ -125,6 +129,24 @@ def _shipping_label(product: dict[str, Any], country: str) -> str:
     return ""
 
 
+def _get(url: str, params: dict[str, Any]) -> httpx.Response:
+    """GET whose errors are safe to log.
+
+    Best Buy takes the API key in the URL and httpx puts the URL in its error
+    messages, so those errors are replaced, not chained (`from None`).
+    """
+    try:
+        response = httpx.get(url, params=params, timeout=20, verify=_ssl_verify())
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        problem = f"Best Buy returned HTTP {exc.response.status_code}"
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        problem = f"Best Buy request failed ({type(exc).__name__})"
+    else:
+        return response
+    raise SearchFailed(problem) from None
+
+
 def search_listings(
     query: str,
     country: str,
@@ -142,7 +164,7 @@ def search_listings(
     if max_price is not None and max_price > 0:
         expression += f"&salePrice<={max_price:.2f}"
 
-    response = httpx.get(
+    response = _get(
         f"{_API_BASE}/products({expression})",
         params={
             "apiKey": _api_key(),
@@ -150,10 +172,7 @@ def search_listings(
             "show": _SHOW_FIELDS,
             "pageSize": min(max(limit or _search_limit(), 1), 100),
         },
-        timeout=20,
-        verify=_ssl_verify(),
     )
-    response.raise_for_status()
 
     mapped: list[dict[str, Any]] = []
     for product in response.json().get("products") or []:

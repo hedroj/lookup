@@ -1,5 +1,8 @@
+import traceback
 import unittest
 from unittest.mock import patch
+
+import httpx
 
 from app.services import bestbuy as bestbuy_api
 
@@ -60,6 +63,37 @@ class BestBuyHelpersTest(unittest.TestCase):
     def test_search_listings_returns_none_without_key(self) -> None:
         with patch.object(bestbuy_api, "_api_key", return_value=""):
             self.assertIsNone(bestbuy_api.search_listings("tv", "US"))
+
+    def _failure_text(self, **mock_get) -> str:
+        """Everything a log could show for a failed search, traceback included."""
+        with (
+            patch.object(bestbuy_api, "_api_key", return_value="secret-key"),
+            patch("app.services.bestbuy.httpx.get", **mock_get),
+            self.assertRaises(bestbuy_api.SearchFailed) as caught,
+        ):
+            bestbuy_api.search_listings("tv", "US")
+        exc = caught.exception
+        self.assertIsNone(exc.__context__)
+        return "".join(traceback.format_exception(exc)) + repr(exc)
+
+    def test_http_error_does_not_reveal_the_key(self) -> None:
+        request = httpx.Request("GET", "https://api.bestbuy.com/v1/products?apiKey=secret-key")
+        response = httpx.Response(403, request=request)
+        with self.assertRaisesRegex(httpx.HTTPStatusError, "secret-key"):
+            response.raise_for_status()  # httpx itself does reveal it
+
+        text = self._failure_text(return_value=response)
+
+        self.assertIn("HTTP 403", text)
+        self.assertNotIn("secret-key", text)
+
+    def test_connection_error_does_not_reveal_the_key(self) -> None:
+        error = httpx.ConnectError("failed: https://api.bestbuy.com/?apiKey=secret-key")
+
+        text = self._failure_text(side_effect=error)
+
+        self.assertIn("ConnectError", text)
+        self.assertNotIn("secret-key", text)
 
 
 if __name__ == "__main__":
