@@ -47,12 +47,6 @@ class LookupApi {
     return EbayStatus.fromJson(ebay);
   }
 
-  Future<Set<String>> liveStoreIds() async {
-    final res = await _dio.get<Map<String, dynamic>>('/health');
-    final ids = res.data?['liveStoreIds'] as List<dynamic>? ?? const [];
-    return ids.map((id) => id.toString()).toSet();
-  }
-
   Future<List<CountryOption>> listCountries() async {
     final res = await _dio.get<List<dynamic>>('/stores/countries');
     return (res.data ?? const [])

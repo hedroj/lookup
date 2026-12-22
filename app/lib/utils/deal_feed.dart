@@ -9,13 +9,6 @@ int compareStores(Store a, Store b) {
   return a.name.toLowerCase().compareTo(b.name.toLowerCase());
 }
 
-String storeStatusSuffix(Store store, Set<String> liveStoreIds) {
-  if (liveStoreIds.contains(store.id)) {
-    return ' · live listings';
-  }
-  return '';
-}
-
 Set<String> effectiveStoreIds({
   required Watcher watcher,
   required List<Store> catalog,

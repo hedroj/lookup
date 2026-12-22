@@ -10,14 +10,12 @@ class StoreChecklist extends StatelessWidget {
     required this.stores,
     required this.selected,
     required this.onChanged,
-    this.liveStoreIds = const {},
     this.onSelectAll,
     this.onClear,
   });
 
   final List<Store> stores;
   final Set<String> selected;
-  final Set<String> liveStoreIds;
   final void Function(String storeId, bool selected) onChanged;
   final VoidCallback? onSelectAll;
   final VoidCallback? onClear;
@@ -81,7 +79,7 @@ class StoreChecklist extends StatelessWidget {
         checkColor: lookupOnLime,
         title: Text(store.name, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(
-          '${store.domain}${storeStatusSuffix(store, liveStoreIds)}',
+          store.domain,
           style: const TextStyle(color: lookupMuted, fontSize: 12),
         ),
         secondary: CircleAvatar(

@@ -139,9 +139,9 @@ class _EmptyDealCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 3),
-                  Text(
+                  const Text(
                     'No listings',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1.25),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1.25),
                   ),
                   const SizedBox(height: 4),
                   Text(

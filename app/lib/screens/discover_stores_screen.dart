@@ -100,18 +100,19 @@ class _DiscoverStoresScreenState extends ConsumerState<DiscoverStoresScreen> {
               setState(() => _selected.addAll(monitored));
             });
           }
+          final hasWorldwide = stores.any((s) => s.isGlobal);
+          final hasLocal = stores.any((s) => !s.isGlobal);
           final categories = {
             'All',
-            'Worldwide',
-            'In this country',
+            if (hasWorldwide && hasLocal) ...['Worldwide', 'In this country'],
             ...stores.map((s) => s.category),
           };
-          final liveStoreIds = ref.watch(liveStoreIdsProvider).valueOrNull ?? const {};
+          final category = categories.contains(_category) ? _category! : 'All';
           final filtered = stores.where((s) {
-            if (_category == null || _category == 'All') return true;
-            if (_category == 'Worldwide') return s.isGlobal;
-            if (_category == 'In this country') return !s.isGlobal;
-            return s.category == _category;
+            if (category == 'All') return true;
+            if (category == 'Worldwide') return s.isGlobal;
+            if (category == 'In this country') return !s.isGlobal;
+            return s.category == category;
           }).toList()
             ..sort(compareStores);
 
@@ -165,16 +166,16 @@ class _DiscoverStoresScreenState extends ConsumerState<DiscoverStoresScreen> {
                         padding: const EdgeInsets.only(right: 8),
                         child: FilterChip(
                           label: Text(cat),
-                          selected: (_category ?? 'All') == cat,
+                          selected: category == cat,
                           onSelected: (_) => setState(() => _category = cat),
                           selectedColor: lookupLime.withValues(alpha: 0.16),
                           labelStyle: TextStyle(
-                            color: (_category ?? 'All') == cat ? lookupDeep : lookupInk,
+                            color: category == cat ? lookupDeep : lookupInk,
                             fontWeight: FontWeight.w700,
                           ),
                           backgroundColor: lookupCard,
                           side: BorderSide(
-                            color: (_category ?? 'All') == cat ? lookupLime : lookupLine,
+                            color: category == cat ? lookupLime : lookupLine,
                           ),
                         ),
                       ),
@@ -200,8 +201,7 @@ class _DiscoverStoresScreenState extends ConsumerState<DiscoverStoresScreen> {
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                         subtitle: Text(
-                          '${store.isGlobal ? 'Worldwide' : store.domain} · ${store.departments.join(', ')}'
-                          '${storeStatusSuffix(store, liveStoreIds)}',
+                          '${store.isGlobal ? 'Worldwide' : store.domain} · ${store.departments.join(', ')}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: lookupMuted, fontSize: 12),

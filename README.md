@@ -2,7 +2,7 @@
 
 Deal monitor for **Android**, **iOS**, and **Web**. One Flutter app plus a FastAPI backend.
 
-You pick stores, set watchers (product + max price + minimum % off), and Lookup scans **live APIs** where connected (eBay today; Etsy and Best Buy US when approved) and shows honest empty rows for stores that are not connected yet.
+You pick stores, set watchers (product + max price + minimum % off), and Lookup scans their **live APIs** (eBay and Etsy today; Walmart US and Best Buy US once their API keys are added). Stores without a configured API are hidden until they can return real listings.
 
 Connected stores use official retailer APIs. Demo/invented prices are not shown. See [`docs/US_STORES_PATH.md`](docs/US_STORES_PATH.md) for the rollout plan.
 
@@ -71,7 +71,7 @@ First launch: Discover stores → check retailers → create a watcher (try “A
 
 ## MVP features
 
-- Discover a catalog of major US stores and choose which to monitor
+- Discover the connected stores available in your country and choose which to monitor
 - Watchers with keywords, max price, and minimum discount
 - Ranked deal feed with a best-deal badge
 - In-app banner on all platforms; local notifications on Android/iOS; browser notifications on Web when permitted
@@ -79,8 +79,10 @@ First launch: Discover stores → check retailers → create a watcher (try “A
 
 ## How offers work
 
-**Live today:** eBay (Browse API). Etsy and Best Buy US adapters are wired; they return listings once developer keys are approved.
+**Live today:** eBay (Browse API) and Etsy (Open API v3), each once its keys are set in `backend/.env`.
 
-**Not connected yet:** Amazon, Walmart, Target, and other catalog stores show an empty row on scan (`"{Store} is not connected yet."`) — no fake prices.
+**Adapter ready, needs API keys:** Walmart US and Best Buy US. Each appears in the app as soon as its keys are added to `backend/.env` (see [`backend/.env.example`](backend/.env.example)).
+
+**Hidden:** Amazon, Target, and every other catalog store without a configured API. They do not appear in Discover, the watcher editor, or scans, so there are no fake prices or "not connected" rows. A connected store with no matches still shows an empty row explaining why.
 
 More stores follow the same adapter pattern in [`docs/US_STORES_PATH.md`](docs/US_STORES_PATH.md). Lookup does not scrape store websites.

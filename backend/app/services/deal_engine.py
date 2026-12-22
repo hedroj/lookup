@@ -77,7 +77,7 @@ def resolve_store_ids(db: Session, user_id: str, watcher: Watcher) -> list[str]:
         wanted = list(catalog_ids)
     if not wanted:
         wanted = list(catalog_ids)
-    monitored = set(monitored_store_ids(db, user_id))
+    monitored = set(monitored_store_ids(db, user_id)) & catalog_set
     if monitored:
         masked = [sid for sid in wanted if sid in monitored]
         return masked or [sid for sid in catalog_ids if sid in monitored]

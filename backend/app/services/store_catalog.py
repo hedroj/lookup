@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db import engine
 from app.models import AppNotification, Deal, Store, StorePreference
+from app.services.live_stores import configured_live_store_ids
 
 SEED_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "seed_stores.json"
 
@@ -58,7 +59,17 @@ def store_matches_country(store: Store, country: str) -> bool:
 
 
 def catalog_for_country(db: Session, country: str) -> list[Store]:
-    return [store for store in db.query(Store).all() if store_matches_country(store, country)]
+    """Stores for this country that have a configured live API.
+
+    Stores without real listings are hidden everywhere; a store appears as soon
+    as its API keys are added to `.env`.
+    """
+    live_ids = set(configured_live_store_ids())
+    return [
+        store
+        for store in db.query(Store).all()
+        if store.id in live_ids and store_matches_country(store, country)
+    ]
 
 
 def seed_stores(db: Session) -> None:
