@@ -20,7 +20,7 @@ Related: [RESTART.md](RESTART.md) · [README](../README.md)
 | Priority | Store | Enroll | Catalog | Notes |
 | --- | --- | --- | --- | --- |
 | Done | **eBay** | Developer keys in `backend/.env` | Marketplace | Already live (Browse API) |
-| Built (needs key) | **Google Shopping** | [SerpApi](https://serpapi.com/) key, no approval | Many retailers in one search | Metered; unofficial (SerpApi scrapes Google) |
+| Done | **Google Shopping** | [SerpApi](https://serpapi.com/) key, no approval | Many retailers in one search | Already live; metered; unofficial (SerpApi scrapes Google) |
 | **1** (needs key) | **Best Buy US** | [developer.bestbuy.com](https://developer.bestbuy.com/) | Electronics, appliances | Adapter built; best next retail store |
 | Done | **Etsy** | [Etsy Developer Portal](https://www.etsy.com/developers/) | Handmade / vintage / niche | Already live (Open API v3); weaker for appliances |
 | **2** (needs keys) | **Walmart US** | [Walmart.io Affiliate API](https://walmart.io/apidocs/affiliates/introduction) + Impact publisher ID | Broad retail | Adapter built; more paperwork; `walmart-us` only |
@@ -116,7 +116,7 @@ backend/.env.example
 
 ## Phase 4 — Local polish
 
-- `/health` shows configured flags: `ebay`, `bestbuy`, `etsy`, `walmart`
+- `/health` shows configured flags: `ebay`, `bestbuy`, `etsy`, `walmart`, plus `googleShopping` usage
 - Discover shows only live stores (done; no filter needed)
 - README describes the live adapters (done)
 - Throttle periodic rescans so Best Buy rate limits are not burned
@@ -129,9 +129,9 @@ Still no App Store / Play Store / marketing site required.
 
 | When | Focus |
 | --- | --- |
-| Done | Phase 0 (demos removed, unconnected stores hidden) + Phase 2 Etsy |
+| Done | Phase 0 (demos removed, unconnected stores hidden) + Phase 2 Etsy + Google Shopping |
 | Next | Phase 1: get the Best Buy key, then scan/test |
-| Later | Phase 3: get Walmart US keys only if eBay + Etsy + Best Buy feel thin |
+| Later | Phase 3: get Walmart US keys only if eBay + Etsy + Google Shopping + Best Buy feel thin |
 
 ---
 
@@ -151,7 +151,7 @@ search_listings(query, country, match_mode) → list[deal dict] | None
 
 ## Locked decision
 
-**Path: eBay (done) → hide unconnected stores (done) → Etsy (done) → Best Buy US → maybe Walmart US.**
+**Path: eBay (done) → hide unconnected stores (done) → Etsy (done) → Google Shopping (done) → Best Buy US → maybe Walmart US.**
 
 Skip publishing and Amazon until there is a real reason (public URL + deeper catalog).
 
@@ -160,8 +160,8 @@ Skip publishing and Amazon until there is a real reason (public URL + deeper cat
 ## Status checklist
 
 - [x] eBay live
-- [x] Google Shopping adapter built (add `SERPAPI_KEY` to go live)
-- [ ] SerpApi key obtained
+- [x] Google Shopping adapter live
+- [x] SerpApi key obtained
 - [x] Phase 0 — demo prices removed / stores without a configured API hidden
 - [ ] Best Buy US key obtained
 - [x] Best Buy US adapter built (add `BESTBUY_API_KEY` to go live)
