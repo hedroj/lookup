@@ -11,6 +11,7 @@ from app.services.country import resolve_country
 from app.services import bestbuy as bestbuy_api
 from app.services import ebay as ebay_api
 from app.services import etsy as etsy_api
+from app.services import google_shopping as google_api
 from app.services import walmart as walmart_api
 from app.services.query_match import (
     MATCH_FULL_SENTENCE,
@@ -23,6 +24,8 @@ from app.services.store_catalog import catalog_for_country
 def _search_url(store: Store, query: str) -> str:
     q = quote_plus(query)
     domain = store.domain.lower()
+    if store.id == google_api.STORE_ID:
+        return f"https://www.google.com/search?tbm=shop&q={q}"
     if domain.startswith("amazon."):
         return f"https://www.{store.domain}/s?k={q}"
     if "walmart." in domain:
@@ -187,7 +190,9 @@ def _deals_from_live_items(
                 shipping_label=item.get("shippingLabel") or "",
                 best_offer=bool(item.get("bestOffer")),
                 extra_image_urls=json.dumps(item.get("extraImageUrls") or []),
-                found_at=datetime.utcnow(),
+                seller_name=item.get("sellerName") or "",
+                source_token=item.get("sourceToken") or "",
+                found_at=item.get("foundAt") or datetime.utcnow(),
             )
         )
         added += 1
@@ -216,7 +221,7 @@ def _live_listings_no_match_reason(
         criteria = " and ".join(parts) if parts else "your price criteria"
         return (
             f"{store.name} found {title_hits} listing{'s' if title_hits != 1 else ''}, "
-            f"but none met {criteria}. Most eBay results show 0% off when there is no sale price."
+            f"but none met {criteria}. Listings with no sale price count as 0% off."
         )
     return f"{store.name} had listings, but none matched this watcher."
 
@@ -263,6 +268,16 @@ def _append_live_store_results(
         )
 
 
+def _directly_searched_sellers() -> tuple[str, ...]:
+    """Retailers to leave out of Google results because their own API is live."""
+    sellers = []
+    if ebay_api.is_configured():
+        sellers.append("ebay")
+    if etsy_api.is_configured():
+        sellers.append("etsy")
+    return tuple(sellers)
+
+
 def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
     """Run a store scan for this watcher and persist matches.
 
@@ -272,16 +287,6 @@ def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
     stores = db.query(Store).filter(Store.id.in_(store_ids)).all() if store_ids else []
     if not stores:
         return [], 0
-
-    # Drop previous scan results for this watcher so the feed stays current.
-    old_deals = db.query(Deal).filter(Deal.watcher_id == watcher.id).all()
-    old_ids = [d.id for d in old_deals]
-    if old_ids:
-        db.query(AppNotification).filter(AppNotification.deal_id.in_(old_ids)).delete(
-            synchronize_session=False
-        )
-        db.query(Deal).filter(Deal.id.in_(old_ids)).delete(synchronize_session=False)
-        db.flush()
 
     query = watcher.query.strip()
     match_mode = normalize_match_mode(getattr(watcher, "match_mode", None))
@@ -453,10 +458,46 @@ def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                 empty_catalog_reason=f"{store.name} has no products for this search.",
             )
             continue
+        if store.id == google_api.STORE_ID:
+            live_google: list[dict] | None = None
+            google_problem = f"No listings from {store.name} this time."
+            if google_api.is_configured():
+                try:
+                    live_google = google_api.search_listings(
+                        db,
+                        query,
+                        country,
+                        max_price=watcher.max_price,
+                        skip_sellers=_directly_searched_sellers(),
+                    )
+                except google_api.SearchUnavailable as exc:
+                    google_problem = str(exc)
+            _append_live_store_results(
+                generated,
+                watcher,
+                store,
+                query,
+                match_mode,
+                live_google,
+                configured=google_api.is_configured(),
+                not_configured_reason=f"{store.name} API key is not configured.",
+                search_failed_reason=google_problem,
+                empty_catalog_reason=f"{store.name} has no products for this search.",
+            )
+            continue
         generated.append(_empty_deal(watcher, store, _not_connected_reason(store)))
 
     if not generated:
         return [], 0
+
+    # Replace the previous results only now, so no write lock is held while
+    # stores are searched.
+    old_ids = [row.id for row in db.query(Deal.id).filter(Deal.watcher_id == watcher.id)]
+    if old_ids:
+        db.query(AppNotification).filter(AppNotification.deal_id.in_(old_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(Deal).filter(Deal.id.in_(old_ids)).delete(synchronize_session=False)
 
     real = [deal for deal in generated if not deal.is_empty]
     ranked = sorted(real, key=lambda d: d.score, reverse=True)
@@ -480,7 +521,7 @@ def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                 title=f"Best deal: {best.title}",
                 body=(
                     f"{best.discount_percent:.0f}% off at "
-                    f"{next((s.name for s in stores if s.id == best.store_id), best.store_id)} "
+                    f"{best.seller_name or next((s.name for s in stores if s.id == best.store_id), best.store_id)} "
                     f"— ${best.current_price:.2f} (was ${best.original_price:.2f})"
                 ),
                 read=False,

@@ -38,13 +38,14 @@ Deal _deal({
   String watcherQuery = 'AirPods',
   required String storeId,
   bool empty = false,
+  String? storeName,
 }) {
   return Deal(
     id: 'd-$watcherId-$storeId',
     watcherId: watcherId,
     watcherQuery: watcherQuery,
     storeId: storeId,
-    storeName: storeId,
+    storeName: storeName ?? storeId,
     storeDomain: '$storeId.com',
     title: empty ? 'No listings' : 'AirPods',
     url: 'https://example.com',
@@ -81,6 +82,17 @@ void main() {
       ],
     );
     expect(after.matches.map((d) => d.storeId), ['ebay']);
+  });
+
+  test('Google Shopping matches are grouped under each retailer', () {
+    final groups = groupByRetailer([
+      _deal(storeId: googleShoppingStoreId, storeName: 'Walmart'),
+      _deal(storeId: 'ebay'),
+      _deal(storeId: googleShoppingStoreId, storeName: 'Best Buy'),
+      _deal(storeId: googleShoppingStoreId, storeName: 'Walmart'),
+    ]);
+    expect(groups.keys, ['Walmart', 'Best Buy']);
+    expect(groups['Walmart'], hasLength(2));
   });
 
   test('eBay appears in missing stores when it has no match', () {

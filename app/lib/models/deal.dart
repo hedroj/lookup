@@ -16,6 +16,9 @@ String sanitizeShippingLabel(String label, double itemPrice) {
   return text;
 }
 
+/// Store id for results that come from many retailers at once.
+const googleShoppingStoreId = 'google-shopping';
+
 class Deal {
   const Deal({
     required this.id,
@@ -78,6 +81,8 @@ class Deal {
     }
     return urls;
   }
+
+  bool get isFromGoogleShopping => storeId == googleShoppingStoreId;
 
   String get displayShippingLabel => sanitizeShippingLabel(shippingLabel, currentPrice);
 

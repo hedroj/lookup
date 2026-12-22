@@ -73,6 +73,9 @@ class Deal(Base):
     condition: Mapped[str] = mapped_column(String, nullable=False, default="")
     shipping_label: Mapped[str] = mapped_column(String, nullable=False, default="")
     best_offer: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Set when one source returns many retailers (Google Shopping).
+    seller_name: Mapped[str] = mapped_column(String, nullable=False, default="")
+    source_token: Mapped[str] = mapped_column(Text, nullable=False, default="")
     found_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     watcher: Mapped["Watcher"] = relationship(back_populates="deals")
@@ -92,6 +95,27 @@ class AppNotification(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     deal: Mapped["Deal"] = relationship()
+
+
+class SearchCache(Base):
+    """Last response for one metered search."""
+
+    __tablename__ = "search_cache"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    items: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    failed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    failure: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class SearchCall(Base):
+    """One metered search, kept to enforce the monthly limit."""
+
+    __tablename__ = "search_calls"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    called_at: Mapped[datetime] = mapped_column(DateTime, index=True, nullable=False)
 
 
 class UserSettings(Base):

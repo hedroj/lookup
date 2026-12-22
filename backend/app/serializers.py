@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 from app.models import Deal, Store
+from app.services.google_shopping import STORE_ID as GOOGLE_STORE_ID
 from app.services.ebay import display_shipping_label, ebay_env
 
 
@@ -48,6 +49,9 @@ def store_to_out(store: Store, monitored: bool) -> dict:
 def deal_to_out(deal: Deal, store: Store | None = None, watcher=None, watcher_query: str = "") -> dict:
     store_name = store.name if store else deal.store_id
     store_domain = store.domain if store else ""
+    if deal.store_id == GOOGLE_STORE_ID and deal.seller_name:
+        store_name = deal.seller_name
+        store_domain = "via Google Shopping"
     query = watcher_query
     max_price = None
     min_off = 0.0

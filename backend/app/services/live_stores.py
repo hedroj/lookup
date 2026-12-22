@@ -4,6 +4,7 @@ from app.models import Store
 from app.services import bestbuy as bestbuy_api
 from app.services import ebay as ebay_api
 from app.services import etsy as etsy_api
+from app.services import google_shopping as google_api
 from app.services import walmart as walmart_api
 
 
@@ -29,6 +30,7 @@ def has_live_adapter(store: Store) -> bool:
         or _is_etsy(store)
         or _is_walmart_us(store)
         or _is_bestbuy_us(store)
+        or store.id == google_api.STORE_ID
     )
 
 
@@ -42,4 +44,6 @@ def configured_live_store_ids() -> list[str]:
         ids.append("walmart-us")
     if bestbuy_api.is_configured():
         ids.append("bestbuy-us")
+    if google_api.is_configured():
+        ids.append(google_api.STORE_ID)
     return ids

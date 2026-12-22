@@ -138,6 +138,15 @@ class LookupApi {
         .toList();
   }
 
+  /// The retailer's own page for a Google Shopping deal, when it can be found.
+  Future<String> storeLink(String dealId) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/deals/$dealId/store-link',
+      options: Options(receiveTimeout: const Duration(seconds: 50)),
+    );
+    return res.data!['url'] as String;
+  }
+
   Future<List<AppAlert>> listNotifications() async {
     final res = await _dio.get<List<dynamic>>('/notifications');
     return (res.data ?? const [])

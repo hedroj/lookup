@@ -44,18 +44,7 @@ class WatcherDealsPanel extends StatelessWidget {
             style: const TextStyle(color: lookupMuted, fontSize: 12, height: 1.35),
           ),
         ],
-        if (feed.matches.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          const Text(
-            'Matches',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-          ),
-          const SizedBox(height: 8),
-          AdaptiveDealGrid(
-            deals: feed.matches,
-            onTapDeal: onTapDeal,
-          ),
-        ],
+        GroupedMatches(matches: feed.matches, onTapDeal: onTapDeal),
         if (feed.missingStores.isNotEmpty) ...[
           SizedBox(height: feed.matches.isEmpty ? 12 : 16),
           const Text(
@@ -64,6 +53,46 @@ class WatcherDealsPanel extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           AdaptiveDealGrid(deals: feed.missingStores),
+        ],
+      ],
+    );
+  }
+}
+
+/// Direct store matches first, then Google Shopping matches under each retailer.
+class GroupedMatches extends StatelessWidget {
+  const GroupedMatches({super.key, required this.matches, this.onTapDeal});
+
+  final List<Deal> matches;
+  final void Function(Deal deal)? onTapDeal;
+
+  @override
+  Widget build(BuildContext context) {
+    final direct = matches.where((deal) => !deal.isFromGoogleShopping).toList();
+    final retailers = groupByRetailer(matches);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (direct.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          const Text(
+            'Matches',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+          AdaptiveDealGrid(
+            deals: direct,
+            onTapDeal: onTapDeal,
+          ),
+        ],
+        for (final MapEntry(key: retailer, value: deals) in retailers.entries) ...[
+          const SizedBox(height: 16),
+          Text(
+            retailer,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+          AdaptiveDealGrid(deals: deals, onTapDeal: onTapDeal),
         ],
       ],
     );

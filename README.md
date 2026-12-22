@@ -2,9 +2,9 @@
 
 Deal monitor for **Android**, **iOS**, and **Web**. One Flutter app plus a FastAPI backend.
 
-You pick stores, set watchers (product + max price + minimum % off), and Lookup scans their **live APIs** (eBay and Etsy today; Walmart US and Best Buy US once their API keys are added). Stores without a configured API are hidden until they can return real listings.
+You pick stores, set watchers (product + max price + minimum % off), and Lookup scans their **live APIs** (eBay and Etsy today; many more retailers through Google Shopping, Walmart US, and Best Buy US once their API keys are added). Stores without a configured API are hidden until they can return real listings.
 
-Connected stores use official retailer APIs. Demo/invented prices are not shown. See [`docs/US_STORES_PATH.md`](docs/US_STORES_PATH.md) for the rollout plan.
+eBay, Etsy, Walmart US, and Best Buy US use official retailer APIs. Google Shopping results come from SerpApi, a paid third-party service. Demo/invented prices are not shown. See [`docs/US_STORES_PATH.md`](docs/US_STORES_PATH.md) for the rollout plan.
 
 ## Layout
 
@@ -81,8 +81,14 @@ First launch: Discover stores → check retailers → create a watcher (try “A
 
 **Live today:** eBay (Browse API) and Etsy (Open API v3), each once its keys are set in `backend/.env`.
 
+**Many stores at once, needs a SerpApi key:** Google Shopping. One search returns products from many retailers, each shown under its own name. Create a key at [serpapi.com](https://serpapi.com), set `SERPAPI_KEY` in `backend/.env`, and tick Google Shopping in any watcher that has its own store list.
+
+- Searches are metered, so results are reused for 12 hours (`SERPAPI_REFRESH_HOURS`) and Lookup stops at 240 searches in any 31 days (`SERPAPI_MONTHLY_LIMIT`). `/health` shows how many are used.
+- Changing a watcher's product or max price starts a new search. **Open store** on a Google Shopping deal can also use one, to find the retailer's own page.
+- Coverage is whatever Google lists. Items with no previous price count as 0% off, and installment offers are skipped.
+
 **Adapter ready, needs API keys:** Walmart US and Best Buy US. Each appears in the app as soon as its keys are added to `backend/.env` (see [`backend/.env.example`](backend/.env.example)).
 
-**Hidden:** Amazon, Target, and every other catalog store without a configured API. They do not appear in Discover, the watcher editor, or scans, so there are no fake prices or "not connected" rows. A connected store with no matches still shows an empty row explaining why.
+**Hidden:** Amazon, Target, and every other catalog store without a configured API. They are not listed in Discover or the watcher editor and are not searched directly (Google Shopping may still return their products), so there are no fake prices or "not connected" rows. A connected store with no matches still shows an empty row explaining why.
 
-More stores follow the same adapter pattern in [`docs/US_STORES_PATH.md`](docs/US_STORES_PATH.md). Lookup does not scrape store websites.
+More stores follow the same adapter pattern in [`docs/US_STORES_PATH.md`](docs/US_STORES_PATH.md). Lookup does not scrape store websites itself; SerpApi collects the Google Shopping results.

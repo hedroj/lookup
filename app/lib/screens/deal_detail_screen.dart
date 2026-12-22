@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../models/deal.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import '../utils/user_errors.dart';
 import '../widgets/deal_card.dart';
 
 class DealDetailScreen extends ConsumerWidget {
@@ -151,20 +153,55 @@ class DealDetailScreen extends ConsumerWidget {
                 ? 'Live eBay listing. Opening the store takes you to this item.'
                 : deal.storeId == 'etsy'
                     ? 'Live Etsy listing. Opening the store takes you to this item.'
-                    : 'Opening the store takes you to this item.',
+                    : deal.isFromGoogleShopping
+                        ? 'Found through Google Shopping. The price may have changed since '
+                            'the last search, so check it at the store.'
+                        : 'Opening the store takes you to this item.',
             style: const TextStyle(color: lookupMuted, height: 1.45),
           ),
           const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: () => launchUrl(
-              Uri.parse(deal.url),
-              mode: LaunchMode.externalApplication,
-            ),
-            icon: const Icon(Icons.open_in_new),
-            label: Text('Open ${deal.storeName}'),
-          ),
+          _OpenStoreButton(deal: deal),
         ],
       ),
+    );
+  }
+}
+
+class _OpenStoreButton extends ConsumerStatefulWidget {
+  const _OpenStoreButton({required this.deal});
+
+  final Deal deal;
+
+  @override
+  ConsumerState<_OpenStoreButton> createState() => _OpenStoreButtonState();
+}
+
+class _OpenStoreButtonState extends ConsumerState<_OpenStoreButton> {
+  bool _opening = false;
+
+  Future<void> _open() async {
+    final deal = widget.deal;
+    var url = deal.url;
+    if (deal.isFromGoogleShopping) {
+      setState(() => _opening = true);
+      try {
+        url = await ref.read(apiProvider)!.storeLink(deal.id);
+      } catch (e, st) {
+        // The Google page still leads to the store.
+        logAppError('store-link', e, st);
+      }
+      if (!mounted) return;
+      setState(() => _opening = false);
+    }
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      onPressed: _opening ? null : _open,
+      icon: const Icon(Icons.open_in_new),
+      label: Text(_opening ? 'Finding the store page…' : 'Open ${widget.deal.storeName}'),
     );
   }
 }

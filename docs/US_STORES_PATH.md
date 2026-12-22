@@ -20,6 +20,7 @@ Related: [RESTART.md](RESTART.md) · [README](../README.md)
 | Priority | Store | Enroll | Catalog | Notes |
 | --- | --- | --- | --- | --- |
 | Done | **eBay** | Developer keys in `backend/.env` | Marketplace | Already live (Browse API) |
+| Built (needs key) | **Google Shopping** | [SerpApi](https://serpapi.com/) key, no approval | Many retailers in one search | Metered; unofficial (SerpApi scrapes Google) |
 | **1** (needs key) | **Best Buy US** | [developer.bestbuy.com](https://developer.bestbuy.com/) | Electronics, appliances | Adapter built; best next retail store |
 | Done | **Etsy** | [Etsy Developer Portal](https://www.etsy.com/developers/) | Handmade / vintage / niche | Already live (Open API v3); weaker for appliances |
 | **2** (needs keys) | **Walmart US** | [Walmart.io Affiliate API](https://walmart.io/apidocs/affiliates/introduction) + Impact publisher ID | Broad retail | Adapter built; more paperwork; `walmart-us` only |
@@ -142,7 +143,9 @@ Every live store follows the eBay contract:
 search_listings(query, country, match_mode) → list[deal dict] | None
 ```
 
-`deal_engine` only ranks, filters, and stores. No scraping. No Google Shopping. No fake prices.
+`deal_engine` only ranks, filters, and stores. No scraping by Lookup itself. No fake prices.
+
+**Exception:** Google Shopping comes from SerpApi, because store API approvals proved slow. It is cached and capped (`SERPAPI_REFRESH_HOURS`, `SERPAPI_MONTHLY_LIMIT`). Review SerpApi's terms and legal position before publishing Lookup.
 
 ---
 
@@ -157,6 +160,8 @@ Skip publishing and Amazon until there is a real reason (public URL + deeper cat
 ## Status checklist
 
 - [x] eBay live
+- [x] Google Shopping adapter built (add `SERPAPI_KEY` to go live)
+- [ ] SerpApi key obtained
 - [x] Phase 0 — demo prices removed / stores without a configured API hidden
 - [ ] Best Buy US key obtained
 - [x] Best Buy US adapter built (add `BESTBUY_API_KEY` to go live)

@@ -20,6 +20,7 @@
     {"id": "adidas", "name": "Adidas", "domain": "adidas.com", "category": "Sporting goods", "departments": ["Shoes", "Apparel"], "url": "https://www.adidas.com", "scope": "global", "countries": ["*"]},
     {"id": "ikea", "name": "IKEA", "domain": "ikea.com", "category": "Home", "departments": ["Furniture", "Kitchen", "Decor"], "url": "https://www.ikea.com", "scope": "global", "countries": ["*"]},
     {"id": "etsy", "name": "Etsy", "domain": "etsy.com", "category": "Marketplace", "departments": ["Handmade", "Home", "Gifts"], "url": "https://www.etsy.com", "scope": "global", "countries": ["*"]},
+    {"id": "google-shopping", "name": "Google Shopping", "domain": "google.com", "category": "Many stores", "departments": ["Electronics", "Home", "Apparel"], "url": "https://shopping.google.com", "scope": "global", "countries": ["*"]},
     {"id": "samsung", "name": "Samsung", "domain": "samsung.com", "category": "Electronics", "departments": ["Phones", "TVs", "Appliances"], "url": "https://www.samsung.com", "scope": "global", "countries": ["*"]},
 
     {"id": "amazon-us", "name": "Amazon", "domain": "amazon.com", "category": "Marketplace", "departments": ["Electronics", "Home", "Grocery"], "url": "https://www.amazon.com", "scope": "local", "countries": ["US"]},

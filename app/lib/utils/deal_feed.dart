@@ -30,6 +30,17 @@ Set<String> effectiveStoreIds({
   return wanted;
 }
 
+/// Groups Google Shopping matches under each retailer, best deal first.
+Map<String, List<Deal>> groupByRetailer(List<Deal> deals) {
+  final groups = <String, List<Deal>>{};
+  for (final deal in deals) {
+    if (deal.isFromGoogleShopping) {
+      groups.putIfAbsent(deal.storeName, () => []).add(deal);
+    }
+  }
+  return groups;
+}
+
 class DealFeed {
   const DealFeed({required this.matches, required this.missingStores});
 

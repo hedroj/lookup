@@ -73,6 +73,10 @@ class DealOut(BaseModel):
     extraImageUrls: list[str] = Field(default_factory=list)
 
 
+class StoreLinkOut(BaseModel):
+    url: str
+
+
 class ScanResult(BaseModel):
     watcherId: str
     dealsFound: int

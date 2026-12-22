@@ -9,6 +9,7 @@ import '../utils/deal_feed.dart';
 import '../utils/user_errors.dart';
 import '../widgets/adaptive_deal_grid.dart';
 import '../widgets/async_error_view.dart';
+import '../widgets/watcher_deals_panel.dart';
 
 class WatcherDealsScreen extends ConsumerStatefulWidget {
   const WatcherDealsScreen({
@@ -162,18 +163,10 @@ class _WatcherDealsScreenState extends ConsumerState<WatcherDealsScreen> {
                   ].join(' · '),
                   style: const TextStyle(color: lookupMuted, fontSize: 12, height: 1.35),
                 ),
-                if (visibleFeed.matches.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Matches',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
-                  const SizedBox(height: 8),
-                  AdaptiveDealGrid(
-                    deals: visibleFeed.matches,
-                    onTapDeal: (deal) => context.push('/deals/${deal.id}'),
-                  ),
-                ],
+                GroupedMatches(
+                  matches: visibleFeed.matches,
+                  onTapDeal: (deal) => context.push('/deals/${deal.id}'),
+                ),
                 if (visibleFeed.missingStores.isNotEmpty) ...[
                   SizedBox(height: visibleFeed.matches.isEmpty ? 16 : 20),
                   const Text(

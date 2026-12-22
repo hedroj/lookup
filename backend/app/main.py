@@ -3,14 +3,16 @@ from __future__ import annotations
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 
-from app.db import Base, SessionLocal, engine
+from app.db import Base, SessionLocal, engine, get_db
 from app.routers import deals, notifications, settings, stores, watchers
 from app.services.bestbuy import status as bestbuy_status
 from app.services.ebay import status as ebay_status
 from app.services.etsy import status as etsy_status
+from app.services.google_shopping import status as google_shopping_status
 from app.services.walmart import status as walmart_status
 from app.services.live_stores import configured_live_store_ids
 from app.services.store_catalog import migrate_store_columns, seed_stores
@@ -46,13 +48,14 @@ def startup() -> None:
 
 
 @app.get("/health")
-def health() -> dict:
+def health(db: Session = Depends(get_db)) -> dict:
     return {
         "ok": True,
         "ebay": ebay_status(),
         "etsy": etsy_status(),
         "walmart": walmart_status(),
         "bestbuy": bestbuy_status(),
+        "googleShopping": google_shopping_status(db),
         "liveStoreIds": configured_live_store_ids(),
     }
 
