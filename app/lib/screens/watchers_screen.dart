@@ -10,7 +10,7 @@ import '../widgets/async_error_view.dart';
 
 enum _Filter { all, active, inactive }
 
-/// Every watcher, active or not. Tapping one opens its editor.
+/// Every watcher, each with an on/off switch. Tapping one opens its editor.
 class WatchersScreen extends ConsumerStatefulWidget {
   const WatchersScreen({super.key});
 
@@ -20,6 +20,39 @@ class WatchersScreen extends ConsumerStatefulWidget {
 
 class _WatchersScreenState extends ConsumerState<WatchersScreen> {
   _Filter _filter = _Filter.all;
+  final _busyIds = <String>{};
+
+  Future<void> _setActive(Watcher watcher, bool active) async {
+    if (!_busyIds.add(watcher.id)) return;
+    setState(() {});
+    final watchers = ref.read(watchersProvider.notifier);
+    var saved = false;
+    try {
+      await watchers.setActive(watcher.id, active);
+      saved = true;
+      if (mounted) setState(() => _busyIds.remove(watcher.id));
+      if (active) await watchers.scan(watcher.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            userErrorMessage(
+              e,
+              fallback: saved
+                  ? "Scan couldn't finish. Try again in a moment."
+                  : "Couldn't update the watcher. Try again in a moment.",
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (!saved) {
+        _busyIds.remove(watcher.id);
+        if (mounted) setState(() {});
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +134,12 @@ class _WatchersScreenState extends ConsumerState<WatchersScreen> {
               ),
             ),
           for (final watcher in shown) ...[
-            _WatcherTile(watcher: watcher),
+            _WatcherTile(
+              watcher: watcher,
+              onActiveChanged: _busyIds.contains(watcher.id)
+                  ? null
+                  : (active) => _setActive(watcher, active),
+            ),
             const SizedBox(height: 8),
           ],
         ],
@@ -111,9 +149,10 @@ class _WatchersScreenState extends ConsumerState<WatchersScreen> {
 }
 
 class _WatcherTile extends StatelessWidget {
-  const _WatcherTile({required this.watcher});
+  const _WatcherTile({required this.watcher, required this.onActiveChanged});
 
   final Watcher watcher;
+  final ValueChanged<bool>? onActiveChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +187,15 @@ class _WatcherTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right, color: lookupMuted),
+            Tooltip(
+              message: watcher.active ? 'Deactivate watcher' : 'Activate watcher',
+              child: Switch(
+                value: watcher.active,
+                activeTrackColor: lookupLime,
+                activeThumbColor: lookupOnLime,
+                onChanged: onActiveChanged,
+              ),
+            ),
           ],
         ),
       ),

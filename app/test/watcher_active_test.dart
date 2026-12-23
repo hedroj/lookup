@@ -120,6 +120,42 @@ void main() {
     expect(find.text('Desk lamp'), findsOneWidget);
   });
 
+  testWidgets('a row switch deactivates only its watcher', (tester) async {
+    final watchers = both();
+    await _pump(tester, watchers, '/watchers');
+    await tester.tap(find.byTooltip('Deactivate watcher'));
+    await tester.pumpAndSettle();
+
+    expect(watchers.saved.single.query, 'AirPods');
+    expect(watchers.saved.single.active, isFalse);
+    expect(watchers.scanned, isEmpty);
+    expect(find.text('Inactive (2)'), findsOneWidget);
+    expect(find.text('Edit watcher'), findsNothing);
+  });
+
+  testWidgets('a row switch activates and scans', (tester) async {
+    final watchers = both();
+    await _pump(tester, watchers, '/watchers');
+    await tester.tap(find.byTooltip('Activate watcher'));
+    await tester.pumpAndSettle();
+
+    expect(watchers.saved.single.query, 'Desk lamp');
+    expect(watchers.scanned, ['w2']);
+    expect(find.text('Active (2)'), findsOneWidget);
+  });
+
+  testWidgets('a failed row change leaves the switch as it was', (tester) async {
+    await _pump(tester, both(failSave: true), '/watchers');
+    await tester.tap(find.byTooltip('Deactivate watcher'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Active (1)'), findsOneWidget);
+    expect(find.byType(SnackBar), findsWidgets);
+    final row = find.byTooltip('Deactivate watcher');
+    final control = find.descendant(of: row, matching: find.byType(Switch));
+    expect(tester.widget<Switch>(control).onChanged, isNotNull);
+  });
+
   testWidgets('deactivating saves at once, keeps settings and does not scan', (tester) async {
     final watchers = both();
     await _pump(tester, watchers, '/watchers/w1/edit');
