@@ -81,6 +81,8 @@ First launch: Discover stores → check retailers → create a watcher (try “A
 
 **Live today:** eBay (Browse API) and Etsy (Open API v3), each once its keys are set in `backend/.env`.
 
+eBay allows 5,000 requests a day, so its results are reused for 15 minutes (`EBAY_REFRESH_MINUTES`), including by **Scan now**, and each listing's shipping rules are remembered for a week. If the limit still runs out, Lookup stops calling eBay until it resets and shows the last results (up to 48 hours old) or the reason there are none.
+
 **Many stores at once, needs a SerpApi key:** Google Shopping. One search returns products from many retailers, each shown under its own name. Create a key at [serpapi.com](https://serpapi.com), set `SERPAPI_KEY` in `backend/.env`, and tick Google Shopping in any watcher that has its own store list.
 
 - Searches are metered, so results are reused for 12 hours (`SERPAPI_REFRESH_HOURS`) and Lookup stops at 240 searches in any 31 days (`SERPAPI_MONTHLY_LIMIT`). `/health` shows how many are used.

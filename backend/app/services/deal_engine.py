@@ -296,11 +296,17 @@ def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
     for store in stores:
         if store.id == "ebay" or store.domain.lower().startswith("ebay."):
             live: list[dict] | None = []
+            ebay_problem = f"No listings from {store.name} this time."
             if not ebay_api.is_configured():
                 live = None
             else:
                 try:
-                    live = ebay_api.search_listings(query, country, match_mode=match_mode) or []
+                    live = (
+                        ebay_api.search_listings(db, query, country, match_mode=match_mode) or []
+                    )
+                except ebay_api.SearchUnavailable as exc:
+                    ebay_problem = str(exc)
+                    live = None
                 except Exception as exc:
                     print(f"eBay {ebay_api.ebay_env()} search failed: {exc}")
                     live = None
@@ -316,7 +322,7 @@ def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                     not_configured_reason=(
                         f"{store.name} API keys are not configured for {ebay_api.ebay_env()}."
                     ),
-                    search_failed_reason=f"No listings from {store.name} this time.",
+                    search_failed_reason=ebay_problem,
                     empty_catalog_reason=(
                         f"{store.name} has no listings that ship to {ebay_api._country_name(country)}."
                     ),

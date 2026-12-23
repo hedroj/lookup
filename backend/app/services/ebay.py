@@ -1,16 +1,22 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 import os
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx
 from dotenv import load_dotenv
+from sqlalchemy.orm import Session
 
+from app.models import SearchCache
 from app.services.query_match import ebay_search_query
 
 _ENV_PATH = Path(__file__).resolve().parent.parent.parent / ".env"
@@ -18,10 +24,26 @@ _dotenv_mtime: float | None = None
 _token: str | None = None
 _token_expires_at = 0.0
 
+# eBay allows 5,000 requests a day, so searches and ship-to rules are cached in
+# the database and all requests stop once eBay answers 429.
+_ITEM_KEY = "ebay-item:"
+_SHIP_TO_TTL = timedelta(days=7)
+_MAX_STALE = timedelta(hours=48)
+_SHORT_PAUSE = 10 * 60
+_paused_until = 0.0
+_pause_reason = ""
+
+# One search at a time, so parallel scans cannot repeat the same requests.
+_search_lock = threading.Lock()
+
+
+class SearchUnavailable(Exception):
+    """No results can be shown right now. The message is safe to show and log."""
+
 
 def _ensure_env() -> None:
     """Re-read backend/.env so EBAY_ENV changes apply without a stale process env."""
-    global _dotenv_mtime, _token, _token_expires_at
+    global _dotenv_mtime, _token, _token_expires_at, _paused_until
     try:
         mtime = _ENV_PATH.stat().st_mtime
     except OSError:
@@ -31,6 +53,7 @@ def _ensure_env() -> None:
     load_dotenv(_ENV_PATH, override=True)
     _token = None
     _token_expires_at = 0.0
+    _paused_until = 0.0
     _dotenv_mtime = mtime
 
 
@@ -167,6 +190,15 @@ def _search_limit(requested: int | None = None) -> int:
         return 50
 
 
+def _refresh_after() -> timedelta:
+    _ensure_env()
+    try:
+        minutes = int(os.getenv("EBAY_REFRESH_MINUTES", "15"))
+    except ValueError:
+        minutes = 15
+    return timedelta(minutes=max(minutes, 1))
+
+
 def _search_filter(country: str) -> str:
     code = (country or "US").upper()
     return f"buyingOptions:{{FIXED_PRICE}},deliveryCountry:{code}"
@@ -215,13 +247,67 @@ def _does_not_ship_to(locations: dict[str, Any] | None, country: str) -> bool:
     return bool(include_ids) and not worldwide and code not in include_ids
 
 
-def _ship_to_by_id(token: str, item_ids: list[str], *, limit: int = 50) -> dict[str, Any]:
-    """item_summary omits ship-to rules; getItem includes them. Batch getItems is 403 on this keyset."""
-    ids = [item_id for item_id in item_ids if item_id][:limit]
+def _pause(token: str) -> None:
+    """Stop calling eBay after a 429, until the daily limit resets."""
+    global _paused_until, _pause_reason
+    now = time.time()
+    _paused_until = now + _SHORT_PAUSE
+    _pause_reason = "eBay asked Lookup to slow down. It will try again in a few minutes."
+    try:
+        # Does not count towards the search limit.
+        response = httpx.get(
+            f"https://{ebay_host()}/developer/analytics/v1_beta/rate_limit/",
+            params={"api_name": "browse", "api_context": "buy"},
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=20,
+            verify=_ssl_verify(),
+        )
+        response.raise_for_status()
+        resets = [
+            datetime.fromisoformat(rate["reset"].replace("Z", "+00:00"))
+            for limit in response.json().get("rateLimits") or []
+            for resource in limit.get("resources") or []
+            if resource.get("name") == "buy.browse"
+            for rate in resource.get("rates") or []
+            if rate.get("remaining", 1) <= 0
+        ]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        return
+    if resets and max(resets).timestamp() > now:
+        reset = max(resets)
+        _paused_until = reset.timestamp()
+        clock = reset.astimezone().strftime("%I:%M %p").lstrip("0")
+        _pause_reason = f"eBay's daily request limit is used up. It resets at {clock}."
+
+
+def _ship_to_by_id(
+    db: Session, token: str, item_ids: list[str], *, limit: int = 50
+) -> dict[str, Any]:
+    """item_summary omits ship-to rules; getItem includes them. Batch getItems is 403 on this keyset.
+
+    Rules rarely change, so each listing is looked up once and then remembered.
+    """
+    ids = list(dict.fromkeys(item_id for item_id in item_ids if item_id))[:limit]
     if not ids:
         return {}
+    now = datetime.utcnow()
+    db.query(SearchCache).filter(
+        SearchCache.key.startswith(_ITEM_KEY, autoescape=True),
+        SearchCache.fetched_at < now - _SHIP_TO_TTL,
+    ).delete(synchronize_session=False)
+    known = {
+        row.key.removeprefix(_ITEM_KEY): json.loads(row.items)
+        for row in db.query(SearchCache).filter(
+            SearchCache.key.in_([_ITEM_KEY + item_id for item_id in ids])
+        )
+    }
+    # No write lock is held during the requests below.
+    db.commit()
+    limited = threading.Event()
 
-    def load(item_id: str) -> tuple[str, Any]:
+    def load(item_id: str) -> tuple[str, bool, Any]:
+        if limited.is_set():
+            return item_id, False, None
         try:
             response = httpx.get(
                 f"https://{ebay_host()}/buy/browse/v1/item/{item_id}",
@@ -232,18 +318,32 @@ def _ship_to_by_id(token: str, item_ids: list[str], *, limit: int = 50) -> dict[
                 timeout=20,
                 verify=_ssl_verify(),
             )
+            if response.status_code == 429:
+                limited.set()
             if response.status_code != 200:
-                return item_id, None
-            return item_id, response.json().get("shipToLocations")
+                return item_id, False, None
+            return item_id, True, response.json().get("shipToLocations")
         except Exception:
-            return item_id, None
+            return item_id, False, None
 
-    found: dict[str, Any] = {}
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for item_id, locations in pool.map(load, ids):
-            if locations:
-                found[item_id] = locations
-    return found
+        for item_id, loaded, locations in pool.map(
+            load, [item_id for item_id in ids if item_id not in known]
+        ):
+            if loaded:
+                known[item_id] = locations
+                db.add(
+                    SearchCache(
+                        key=_ITEM_KEY + item_id,
+                        items=json.dumps(locations),
+                        fetched_at=now,
+                        failure="",
+                    )
+                )
+    db.commit()
+    if limited.is_set():
+        _pause(token)
+    return {item_id: locations for item_id, locations in known.items() if locations}
 
 
 def _shipping_label(
@@ -310,33 +410,87 @@ def _best_offer(item: dict[str, Any]) -> bool:
 
 
 def search_listings(
+    db: Session,
     query: str,
     country: str,
     limit: int | None = None,
     match_mode: str | None = None,
 ) -> list[dict[str, Any]] | None:
-    """Return live eBay listings, or None if this environment is not configured."""
+    """Return live eBay listings, or None if this environment is not configured.
+
+    Results are reused for EBAY_REFRESH_MINUTES. If eBay cannot be searched, the
+    last results are used for up to 48 hours, then SearchUnavailable is raised.
+    """
     if not is_configured():
         return None
     page_size = _search_limit(limit)
-    token = _access_token()
-    response = httpx.get(
-        f"https://{ebay_host()}/buy/browse/v1/item_summary/search",
-        params={
-            "q": ebay_search_query(query, match_mode),
-            "limit": str(page_size),
-            "filter": _search_filter(country),
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-            "X-EBAY-C-MARKETPLACE-ID": "EBAY_US",
-        },
-        timeout=20,
-        verify=_ssl_verify(),
+    raw_key = json.dumps(
+        [ebay_host(), ebay_search_query(query, match_mode), country.upper(), page_size]
     )
-    response.raise_for_status()
-    items = response.json().get("itemSummaries") or []
+    key = "ebay-search:" + hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+    with _search_lock:
+        now = datetime.utcnow()
+        cached = db.get(SearchCache, key, populate_existing=True)
+        age = now - cached.fetched_at if cached and cached.fetched_at else None
+        if age is None or age >= _refresh_after():
+            try:
+                rows = _fetch_listings(db, query, country, page_size, match_mode)
+            except SearchUnavailable as exc:
+                print(f"eBay {ebay_env()} search failed: {exc}")
+                if age is None or age >= _MAX_STALE:
+                    raise
+            else:
+                if cached is None:
+                    cached = SearchCache(key=key, failure="")
+                    db.add(cached)
+                cached.items = json.dumps(rows)
+                cached.fetched_at = now
+                db.commit()
+        found_at = cached.fetched_at
+        return [{**row, "foundAt": found_at} for row in json.loads(cached.items)]
+
+
+def _fetch_listings(
+    db: Session,
+    query: str,
+    country: str,
+    page_size: int,
+    match_mode: str | None,
+) -> list[dict[str, Any]]:
+    if time.time() < _paused_until:
+        raise SearchUnavailable(_pause_reason)
+    try:
+        token = _access_token()
+        response = httpx.get(
+            f"https://{ebay_host()}/buy/browse/v1/item_summary/search",
+            params={
+                "q": ebay_search_query(query, match_mode),
+                "limit": str(page_size),
+                "filter": _search_filter(country),
+            },
+            headers={
+                "Authorization": f"Bearer {token}",
+                "X-EBAY-C-MARKETPLACE-ID": "EBAY_US",
+            },
+            timeout=20,
+            verify=_ssl_verify(),
+        )
+        if response.status_code == 429:
+            _pause(token)
+            raise SearchUnavailable(_pause_reason)
+        response.raise_for_status()
+        items = response.json().get("itemSummaries") or []
+    except httpx.HTTPStatusError as exc:
+        raise SearchUnavailable(
+            f"eBay search failed (HTTP {exc.response.status_code})."
+        ) from exc
+    except httpx.HTTPError as exc:
+        raise SearchUnavailable(f"eBay could not be reached ({type(exc).__name__}).") from exc
+    except ValueError as exc:
+        raise SearchUnavailable("eBay sent an unreadable response.") from exc
     locations = _ship_to_by_id(
+        db,
         token,
         [str(item.get("itemId") or "") for item in items],
         limit=page_size,
