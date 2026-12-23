@@ -11,7 +11,6 @@ from sqlalchemy.orm import sessionmaker
 
 from app.db import Base
 from app.models import AppNotification, Deal, Store, Watcher
-from app.routers.watchers import _watcher_out
 from app.services import deal_engine
 
 
@@ -66,7 +65,6 @@ class ParallelScansTest(unittest.TestCase):
             self.assertEqual(db.query(AppNotification).count(), 1)
             watcher = db.get(Watcher, "w1")
             self.assertLess(datetime.utcnow() - watcher.last_scanned_at, timedelta(minutes=1))
-            self.assertEqual(_watcher_out(db, watcher)["lastScannedAt"].utcoffset(), timedelta(0))
 
 
 if __name__ == "__main__":

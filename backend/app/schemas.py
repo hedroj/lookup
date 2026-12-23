@@ -1,8 +1,17 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+# Times are stored as UTC without a zone. Marking them lets the app show local time.
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 
 
 class StoreOut(BaseModel):
@@ -42,8 +51,8 @@ class WatcherOut(BaseModel):
     minDiscountPercent: float
     storeIds: list[str]
     active: bool
-    createdAt: datetime
-    lastScannedAt: datetime | None = None
+    createdAt: UtcDatetime
+    lastScannedAt: UtcDatetime | None = None
     dealCount: int = 0
 
 
@@ -66,7 +75,7 @@ class DealOut(BaseModel):
     emptyReason: str = ""
     maxPrice: float | None = None
     minDiscountPercent: float = 0
-    foundAt: datetime
+    foundAt: UtcDatetime
     ebayEnv: str | None = None
     condition: str = ""
     shippingLabel: str = ""
@@ -92,7 +101,7 @@ class NotificationOut(BaseModel):
     title: str
     body: str
     read: bool
-    createdAt: datetime
+    createdAt: UtcDatetime
     deal: DealOut | None = None
 
 
