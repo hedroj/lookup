@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import threading
+from collections import defaultdict
 from datetime import datetime
 from urllib.parse import quote_plus
 
@@ -278,11 +280,24 @@ def _directly_searched_sellers() -> tuple[str, ...]:
     return tuple(sellers)
 
 
+# Overlapping scans of one watcher would each save their own copy of the deals.
+_scan_locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
+
+
 def scan_watcher(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
     """Run a store scan for this watcher and persist matches.
 
-    Returns (deals, notifications_created).
+    Scans of the same watcher take turns. Returns (deals, notifications_created).
     """
+    with _scan_locks[watcher.id]:
+        # It may have been edited or deleted while this scan waited.
+        current = db.get(Watcher, watcher.id, populate_existing=True)
+        if current is None:
+            return [], 0
+        return _scan(db, current)
+
+
+def _scan(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
     store_ids = resolve_store_ids(db, watcher.user_id, watcher)
     stores = db.query(Store).filter(Store.id.in_(store_ids)).all() if store_ids else []
     if not stores:
