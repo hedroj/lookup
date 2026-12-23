@@ -73,6 +73,7 @@ First launch: Discover stores → check retailers → create a watcher (try “A
 
 - Discover the connected stores available in your country and choose which to monitor
 - Watchers with keywords, max price, and minimum discount; a deal can need both the price and the discount, or either one
+- Minimum price and words to exclude, to leave out manuals, parts, and accessories
 - Deactivate a watcher from the Watchers tab or its edit screen to stop scanning it and hide it and its deals; the Watchers tab lists all watchers, filtered by active or inactive
 - Ranked deal feed with a best-deal badge
 - Alerts only for deals you have not been told about, or whose price dropped by more than 1%; a deal counts as new again after 7 days away
@@ -91,7 +92,7 @@ Etsy also allows 5,000 requests a day, and its results are reused for 15 minutes
 **Many stores at once, needs a SerpApi key:** Google Shopping. One search returns products from many retailers, each shown under its own name. Create a key at [serpapi.com](https://serpapi.com), set `SERPAPI_KEY` in `backend/.env`, and tick Google Shopping in any watcher that has its own store list.
 
 - Searches are metered, so results are reused for 12 hours (`SERPAPI_REFRESH_HOURS`) and Lookup stops at 240 searches in any 31 days (`SERPAPI_MONTHLY_LIMIT`). `/health` shows how many are used.
-- Changing a watcher's product or max price, or switching between needing both the price and the discount or either one, starts a new search. **Open store** on a Google Shopping deal can also use one, to find the retailer's own page.
+- Changing a watcher's product, min price, or max price, or switching between needing both the price and the discount or either one, starts a new search. **Open store** on a Google Shopping deal can also use one, to find the retailer's own page.
 - Coverage is whatever Google lists. Items with no previous price count as 0% off, and installment offers are skipped.
 
 **Adapter ready, needs API keys:** Walmart US and Best Buy US. Each appears in the app as soon as its keys are added to `backend/.env` (see [`backend/.env.example`](backend/.env.example)).

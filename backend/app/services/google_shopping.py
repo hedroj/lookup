@@ -247,6 +247,7 @@ def search_listings(
     query: str,
     country: str,
     max_price: float | None = None,
+    min_price: float | None = None,
     skip_sellers: tuple[str, ...] = (),
 ) -> list[dict[str, Any]]:
     """Return products from many retailers, or raise SearchUnavailable.
@@ -262,6 +263,8 @@ def search_listings(
     }
     if max_price is not None and max_price > 0:
         params["max_price"] = f"{max_price:.2f}"
+    if min_price:
+        params["min_price"] = f"{min_price:.2f}"
     rows, fetched_at = _cached_search(
         db, params, timedelta(hours=refresh_hours()), _map_results
     )

@@ -6,6 +6,11 @@ bool eitherIsEnough({
 }) =>
     matchEither && maxPrice != null && minDiscountPercent > 0;
 
+/// "$650" or "$19.99".
+String priceText(double price) => '\$${plainPrice(price)}';
+
+String plainPrice(double price) => price.toStringAsFixed(price == price.roundToDouble() ? 0 : 2);
+
 class Watcher {
   const Watcher({
     required this.id,
@@ -18,6 +23,8 @@ class Watcher {
     required this.dealCount,
     this.matchMode = 'anyKeyword',
     this.matchEither = false,
+    this.minPrice,
+    this.excludeWords = const [],
     this.lastScannedAt,
   });
 
@@ -29,6 +36,10 @@ class Watcher {
 
   /// True: a deal needs the max price or the discount. False: it needs both.
   final bool matchEither;
+  final double? minPrice;
+
+  /// Listings with any of these in the title are skipped.
+  final List<String> excludeWords;
   final List<String> storeIds;
   final bool active;
   final DateTime createdAt;
@@ -43,13 +54,15 @@ class Watcher {
         minDiscountPercent: minDiscountPercent,
       );
 
-  /// For example "Full sentence · Max $150 or min 15% off".
+  /// For example "Full sentence · Min $50 · Max $150 or min 15% off · Not: case".
   String get criteriaLabel {
-    final max = maxPrice == null ? null : 'Max \$${maxPrice!.toStringAsFixed(0)}';
+    final max = maxPrice == null ? null : 'Max ${priceText(maxPrice!)}';
     final off = '${minDiscountPercent.round()}% off';
     return [
       isFullSentence ? 'Full sentence' : 'Any keyword',
+      if (minPrice != null) 'Min ${priceText(minPrice!)}',
       if (usesEither) '$max or min $off' else ...[if (max != null) max, 'Min $off'],
+      if (excludeWords.isNotEmpty) 'Not: ${excludeWords.join(', ')}',
     ].join(' · ');
   }
 
@@ -60,6 +73,9 @@ class Watcher {
     bool clearMaxPrice = false,
     double? minDiscountPercent,
     bool? matchEither,
+    double? minPrice,
+    bool clearMinPrice = false,
+    List<String>? excludeWords,
     List<String>? storeIds,
     bool? active,
     int? dealCount,
@@ -71,6 +87,8 @@ class Watcher {
       maxPrice: clearMaxPrice ? null : (maxPrice ?? this.maxPrice),
       minDiscountPercent: minDiscountPercent ?? this.minDiscountPercent,
       matchEither: matchEither ?? this.matchEither,
+      minPrice: clearMinPrice ? null : (minPrice ?? this.minPrice),
+      excludeWords: excludeWords ?? this.excludeWords,
       storeIds: storeIds ?? this.storeIds,
       active: active ?? this.active,
       createdAt: createdAt,
@@ -87,6 +105,8 @@ class Watcher {
       maxPrice: (json['maxPrice'] as num?)?.toDouble(),
       minDiscountPercent: (json['minDiscountPercent'] as num?)?.toDouble() ?? 0,
       matchEither: json['matchEither'] as bool? ?? false,
+      minPrice: (json['minPrice'] as num?)?.toDouble(),
+      excludeWords: (json['excludeWords'] as List<dynamic>? ?? const []).cast<String>(),
       storeIds: (json['storeIds'] as List<dynamic>? ?? const []).cast<String>(),
       active: json['active'] as bool? ?? true,
       createdAt: DateTime.parse(json['createdAt'] as String),
@@ -103,6 +123,8 @@ class WatcherDraft {
     this.maxPrice,
     this.minDiscountPercent = 15,
     this.matchEither = false,
+    this.minPrice,
+    this.excludeWords = const [],
     this.storeIds = const [],
     this.active = true,
   });
@@ -113,6 +135,8 @@ class WatcherDraft {
         maxPrice: watcher.maxPrice,
         minDiscountPercent: watcher.minDiscountPercent,
         matchEither: watcher.matchEither,
+        minPrice: watcher.minPrice,
+        excludeWords: watcher.excludeWords,
         storeIds: watcher.storeIds,
         active: watcher.active,
       );
@@ -124,6 +148,10 @@ class WatcherDraft {
 
   /// True: a deal needs the max price or the discount. False: it needs both.
   final bool matchEither;
+  final double? minPrice;
+
+  /// Listings with any of these in the title are skipped.
+  final List<String> excludeWords;
   final List<String> storeIds;
   final bool active;
 
@@ -133,6 +161,8 @@ class WatcherDraft {
         'maxPrice': maxPrice,
         'minDiscountPercent': minDiscountPercent,
         'matchEither': matchEither,
+        'minPrice': minPrice,
+        'excludeWords': excludeWords,
         'storeIds': storeIds,
         'active': active,
       };

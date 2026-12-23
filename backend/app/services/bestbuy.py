@@ -153,6 +153,7 @@ def search_listings(
     limit: int | None = None,
     match_mode: str | None = None,
     max_price: float | None = None,
+    min_price: float | None = None,
 ) -> list[dict[str, Any]] | None:
     """Return live Best Buy US products, or None if the API key is not configured."""
     del match_mode  # Search always ANDs words; deal_engine filters full-sentence titles.
@@ -163,6 +164,8 @@ def search_listings(
         return []
     if max_price is not None and max_price > 0:
         expression += f"&salePrice<={max_price:.2f}"
+    if min_price:
+        expression += f"&salePrice>={min_price:.2f}"
 
     response = _get(
         f"{_API_BASE}/products({expression})",

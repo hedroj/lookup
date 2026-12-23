@@ -39,7 +39,10 @@ class WatcherIn(BaseModel):
     matchMode: str = "fullSentence"
     maxPrice: float | None = None
     minDiscountPercent: float = 0
-    matchEither: bool | None = None  # None keeps the current setting.
+    # An app that does not send these keeps the current setting.
+    matchEither: bool | None = None
+    minPrice: float | None = Field(default=None, ge=0)
+    excludeWords: list[str] = Field(default_factory=list)
     storeIds: list[str] = Field(default_factory=list)
     active: bool = True
 
@@ -51,6 +54,8 @@ class WatcherOut(BaseModel):
     maxPrice: float | None
     minDiscountPercent: float
     matchEither: bool = False
+    minPrice: float | None = None
+    excludeWords: list[str] = Field(default_factory=list)
     storeIds: list[str]
     active: bool
     createdAt: UtcDatetime
@@ -78,6 +83,7 @@ class DealOut(BaseModel):
     maxPrice: float | None = None
     minDiscountPercent: float = 0
     matchEither: bool = False
+    minPrice: float | None = None
     foundAt: UtcDatetime
     ebayEnv: str | None = None
     condition: str = ""

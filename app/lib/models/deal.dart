@@ -41,6 +41,7 @@ class Deal {
     this.maxPrice,
     this.minDiscountPercent = 0,
     this.matchEither = false,
+    this.minPrice,
     this.ebayEnv,
     this.condition = '',
     this.shippingLabel = '',
@@ -68,6 +69,7 @@ class Deal {
   final double? maxPrice;
   final double minDiscountPercent;
   final bool matchEither;
+  final double? minPrice;
   final String? ebayEnv;
   final String condition;
   final String shippingLabel;
@@ -94,7 +96,7 @@ class Deal {
   }
 
   String get criteriaLabel {
-    final max = maxPrice == null ? 'No max price' : 'Max \$${maxPrice!.toStringAsFixed(0)}';
+    final max = maxPrice == null ? 'No max price' : 'Max ${priceText(maxPrice!)}';
     final item = watcherQuery.isEmpty ? 'Item: (none)' : 'Item: "$watcherQuery"';
     final off = '${minDiscountPercent.round()}% off';
     final either = eitherIsEnough(
@@ -102,7 +104,8 @@ class Deal {
       maxPrice: maxPrice,
       minDiscountPercent: minDiscountPercent,
     );
-    return either ? '$item · $max or min $off' : '$item · $max · Min $off';
+    final min = minPrice == null ? '' : ' · Min ${priceText(minPrice!)}';
+    return either ? '$item$min · $max or min $off' : '$item$min · $max · Min $off';
   }
 
     factory Deal.fromJson(Map<String, dynamic> json) {
@@ -127,6 +130,7 @@ class Deal {
       maxPrice: (json['maxPrice'] as num?)?.toDouble(),
       minDiscountPercent: (json['minDiscountPercent'] as num?)?.toDouble() ?? 0,
       matchEither: json['matchEither'] as bool? ?? false,
+      minPrice: (json['minPrice'] as num?)?.toDouble(),
       ebayEnv: json['ebayEnv'] as String?,
       condition: json['condition'] as String? ?? '',
       shippingLabel: sanitizeShippingLabel(
@@ -170,6 +174,7 @@ class Deal {
       maxPrice: watcher.maxPrice,
       minDiscountPercent: watcher.minDiscountPercent,
       matchEither: watcher.matchEither,
+      minPrice: watcher.minPrice,
       ebayEnv: ebayEnv,
       foundAt: DateTime.fromMillisecondsSinceEpoch(0),
     );

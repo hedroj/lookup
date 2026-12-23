@@ -67,6 +67,12 @@ def migrate_store_columns() -> None:
                 )
             if "last_scanned_at" not in watcher_cols:
                 conn.execute(text("ALTER TABLE watchers ADD COLUMN last_scanned_at DATETIME"))
+            if "min_price" not in watcher_cols:
+                conn.execute(text("ALTER TABLE watchers ADD COLUMN min_price FLOAT"))
+            if "exclude_words" not in watcher_cols:
+                conn.execute(
+                    text("ALTER TABLE watchers ADD COLUMN exclude_words TEXT NOT NULL DEFAULT ''")
+                )
             if "match_either" not in watcher_cols:
                 conn.execute(
                     text("ALTER TABLE watchers ADD COLUMN match_either BOOLEAN NOT NULL DEFAULT 0")

@@ -13,7 +13,7 @@ from app.serializers import deal_to_out
 from app.services.background_scans import mark_seen
 from app.services.country import resolve_country
 from app.services.deal_engine import scan_watcher
-from app.services.query_match import normalize_match_mode
+from app.services.query_match import join_words, normalize_match_mode, split_words
 
 router = APIRouter(prefix="/watchers", tags=["watchers"])
 
@@ -28,6 +28,8 @@ def _watcher_out(db: Session, watcher: Watcher) -> dict:
         "maxPrice": watcher.max_price,
         "minDiscountPercent": watcher.min_discount_percent,
         "matchEither": watcher.match_either,
+        "minPrice": watcher.min_price,
+        "excludeWords": split_words(watcher.exclude_words),
         "storeIds": store_ids,
         "active": watcher.active,
         "createdAt": watcher.created_at,
@@ -70,6 +72,8 @@ def create_watcher(
         max_price=body.maxPrice,
         min_discount_percent=body.minDiscountPercent,
         match_either=bool(body.matchEither),
+        min_price=body.minPrice or None,
+        exclude_words=join_words(body.excludeWords),
         store_ids=",".join(body.storeIds),
         active=body.active,
         created_at=datetime.utcnow(),
@@ -103,6 +107,10 @@ def update_watcher(
     watcher.min_discount_percent = body.minDiscountPercent
     if body.matchEither is not None:
         watcher.match_either = body.matchEither
+    if "minPrice" in body.model_fields_set:
+        watcher.min_price = body.minPrice or None
+    if "excludeWords" in body.model_fields_set:
+        watcher.exclude_words = join_words(body.excludeWords)
     watcher.store_ids = ",".join(body.storeIds)
     watcher.active = body.active
     db.commit()

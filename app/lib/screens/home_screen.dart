@@ -407,8 +407,10 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
                           Text(
                             [
                               watcher.isFullSentence ? 'Full sentence' : 'Any keyword',
-                              if (watcher.maxPrice != null)
-                                'Max \$${watcher.maxPrice!.toStringAsFixed(0)}',
+                              if (watcher.minPrice != null) 'Min ${priceText(watcher.minPrice!)}',
+                              if (watcher.maxPrice != null) 'Max ${priceText(watcher.maxPrice!)}',
+                              if (watcher.excludeWords.isNotEmpty)
+                                'Not: ${watcher.excludeWords.join(', ')}',
                               '$stores stores',
                             ].join(' · '),
                             style: const TextStyle(color: lookupMuted, fontSize: 12),

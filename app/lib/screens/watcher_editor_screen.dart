@@ -21,6 +21,8 @@ class WatcherEditorScreen extends ConsumerStatefulWidget {
 class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
   final _query = TextEditingController();
   final _maxPrice = TextEditingController();
+  final _minPrice = TextEditingController();
+  final _exclude = TextEditingController();
   double _minOff = 15;
   bool _matchEither = false;
   final Set<String> _stores = {};
@@ -35,6 +37,8 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
   void dispose() {
     _query.dispose();
     _maxPrice.dispose();
+    _minPrice.dispose();
+    _exclude.dispose();
     super.dispose();
   }
 
@@ -51,8 +55,12 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
     _query.text = watcher.query;
     _matchMode = watcher.isFullSentence ? 'fullSentence' : 'anyKeyword';
     if (watcher.maxPrice != null) {
-      _maxPrice.text = watcher.maxPrice!.toStringAsFixed(0);
+      _maxPrice.text = plainPrice(watcher.maxPrice!);
     }
+    if (watcher.minPrice != null) {
+      _minPrice.text = plainPrice(watcher.minPrice!);
+    }
+    _exclude.text = watcher.excludeWords.join(', ');
     _minOff = watcher.minDiscountPercent;
     _matchEither = watcher.matchEither;
     _active = watcher.active;
@@ -62,9 +70,20 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
     _loaded = true;
   }
 
+  double? _price(TextEditingController field) {
+    final price = double.tryParse(field.text.trim());
+    return price == null || price <= 0 ? null : price;
+  }
+
+  bool get _pricesConflict {
+    final min = _price(_minPrice);
+    final max = _price(_maxPrice);
+    return min != null && max != null && min > max;
+  }
+
   Future<void> _save() async {
     final query = _query.text.trim();
-    if (query.isEmpty || _saving) return;
+    if (query.isEmpty || _saving || _pricesConflict) return;
     setState(() => _saving = true);
     final max = double.tryParse(_maxPrice.text.trim());
     final draft = WatcherDraft(
@@ -73,6 +92,11 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
       maxPrice: max,
       minDiscountPercent: _minOff,
       matchEither: _matchEither,
+      minPrice: _price(_minPrice),
+      excludeWords: [
+        for (final word in _exclude.text.split(','))
+          if (word.trim().isNotEmpty) word.trim(),
+      ],
       storeIds: _stores.toList(),
       active: _active,
     );
@@ -173,7 +197,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
           ? 'No max price set, so deals only need at least $off.'
           : 'No max price or discount set, so every listing counts.';
     }
-    final price = '\$${max.toStringAsFixed(0)} or less';
+    final price = '${priceText(max)} or less';
     if (_minOff <= 0) return 'No minimum discount set, so deals only need to be $price.';
     return _matchEither
         ? 'Deals that are $price, or at least $off at any price.'
@@ -266,16 +290,33 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
             style: const TextStyle(color: lookupMuted, fontSize: 13, height: 1.35),
           ),
           const SizedBox(height: 22),
-          const Text('Max price (optional)', style: TextStyle(fontWeight: FontWeight.w800)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _PriceField(
+                  label: 'Min price (optional)',
+                  hint: 'No minimum',
+                  controller: _minPrice,
+                  error: _pricesConflict ? 'Higher than the max price' : null,
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _PriceField(
+                  label: 'Max price (optional)',
+                  hint: 'No cap',
+                  controller: _maxPrice,
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
-          TextField(
-            controller: _maxPrice,
-            keyboardType: TextInputType.number,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              prefixText: '\$ ',
-              hintText: 'No cap',
-            ),
+          const Text(
+            'The min price always applies. Use it to leave out cheap parts and accessories.',
+            style: TextStyle(color: lookupMuted, fontSize: 13, height: 1.35),
           ),
           const SizedBox(height: 12),
           Row(
@@ -332,6 +373,18 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
                 : _commitMinOff,
           ),
           const SizedBox(height: 8),
+          const Text('Exclude words (optional)', style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _exclude,
+            decoration: const InputDecoration(hintText: 'manual, part, knob'),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Skips titles with any of these. Separate with commas; "part" also skips "parts".',
+            style: TextStyle(color: lookupMuted, fontSize: 13, height: 1.35),
+          ),
+          const SizedBox(height: 22),
           Text(
             _stores.isEmpty
                 ? 'Stores (none selected = all)'
@@ -372,7 +425,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton(
-            onPressed: _saving || _activeBusy ? null : _save,
+            onPressed: _saving || _activeBusy || _pricesConflict ? null : _save,
             child: Text(
               _saving
                   ? 'Saving…'
@@ -383,6 +436,39 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PriceField extends StatelessWidget {
+  const _PriceField({
+    required this.label,
+    required this.hint,
+    required this.controller,
+    required this.onChanged,
+    this.error,
+  });
+
+  final String label;
+  final String hint;
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => onChanged(),
+          decoration: InputDecoration(prefixText: '\$ ', hintText: hint, errorText: error),
+        ),
+      ],
     );
   }
 }

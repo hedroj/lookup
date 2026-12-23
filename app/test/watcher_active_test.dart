@@ -182,7 +182,11 @@ void main() {
   testWidgets('a deal can need the price or the discount', (tester) async {
     final watchers = both();
     await _pump(tester, watchers, '/watchers/w2/edit');
-    expect(find.text('Only deals that are \$150 or less and at least 15% off.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Only deals that are \$150 or less and at least 15% off.'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
 
     await tester.tap(find.text('Price or discount'));
     await tester.pumpAndSettle();
@@ -192,6 +196,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(watchers.saved.single.matchEither, isTrue);
     expect(watchers.saved.single.toJson()['matchEither'], isTrue);
+  });
+
+  testWidgets('min price and excluded words are saved', (tester) async {
+    final watchers = both();
+    await _pump(tester, watchers, '/watchers/w2/edit');
+    Finder field(String hint) => find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.hintText == hint,
+        );
+
+    await tester.enterText(field('No minimum'), '200');
+    await tester.pumpAndSettle();
+    expect(find.text('Higher than the max price'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(watchers.saved, isEmpty);
+
+    await tester.enterText(field('No minimum'), '49.99');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      field('manual, part, knob'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(field('manual, part, knob'), 'manual, , print ad ');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final json = watchers.saved.single.toJson();
+    expect(json['minPrice'], 49.99);
+    expect(json['excludeWords'], ['manual', 'print ad']);
+  });
+
+  test('min price and excluded words are kept and shown', () {
+    final watcher = _watcher('w1', 'AirPods')
+        .copyWith(minPrice: 49.99, excludeWords: ['case', 'tips'], matchEither: true);
+    expect(
+      watcher.criteriaLabel,
+      'Any keyword · Min \$49.99 · Max \$150 or min 15% off · Not: case, tips',
+    );
+    final draft = WatcherDraft.fromWatcher(watcher.copyWith(active: false));
+    expect((draft.minPrice, draft.excludeWords.length), (49.99, 2));
+    expect(watcher.copyWith(clearMinPrice: true).minPrice, isNull);
   });
 
   test('criteria labels say "or" only when both limits are set', () {

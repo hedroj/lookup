@@ -166,6 +166,7 @@ def search_listings(
     limit: int = 25,
     match_mode: str | None = None,
     max_price: float | None = None,
+    min_price: float | None = None,
 ) -> list[dict[str, Any]] | None:
     """Return live Etsy listings, or None if keys are not configured.
 
@@ -181,6 +182,8 @@ def search_listings(
     }
     if max_price is not None and max_price > 0:
         params["max_price"] = max_price
+    if min_price:
+        params["min_price"] = min_price
     raw_key = json.dumps(params, sort_keys=True)
     key = "etsy-search:" + hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
 

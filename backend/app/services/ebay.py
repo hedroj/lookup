@@ -199,9 +199,12 @@ def _refresh_after() -> timedelta:
     return timedelta(minutes=max(minutes, 1))
 
 
-def _search_filter(country: str) -> str:
+def _search_filter(country: str, min_price: float | None = None) -> str:
     code = (country or "US").upper()
-    return f"buyingOptions:{{FIXED_PRICE}},deliveryCountry:{code}"
+    text = f"buyingOptions:{{FIXED_PRICE}},deliveryCountry:{code}"
+    if min_price:
+        text += f",price:[{min_price:.2f}],priceCurrency:USD"
+    return text
 
 
 _COUNTRY_NAMES = {
@@ -415,6 +418,7 @@ def search_listings(
     country: str,
     limit: int | None = None,
     match_mode: str | None = None,
+    min_price: float | None = None,
 ) -> list[dict[str, Any]] | None:
     """Return live eBay listings, or None if this environment is not configured.
 
@@ -425,7 +429,7 @@ def search_listings(
         return None
     page_size = _search_limit(limit)
     raw_key = json.dumps(
-        [ebay_host(), ebay_search_query(query, match_mode), country.upper(), page_size]
+        [ebay_host(), ebay_search_query(query, match_mode), country.upper(), page_size, min_price]
     )
     key = "ebay-search:" + hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
 
@@ -435,7 +439,7 @@ def search_listings(
         age = now - cached.fetched_at if cached and cached.fetched_at else None
         if age is None or age >= _refresh_after():
             try:
-                rows = _fetch_listings(db, query, country, page_size, match_mode)
+                rows = _fetch_listings(db, query, country, page_size, match_mode, min_price)
             except SearchUnavailable as exc:
                 print(f"eBay {ebay_env()} search failed: {exc}")
                 if age is None or age >= _MAX_STALE:
@@ -457,6 +461,7 @@ def _fetch_listings(
     country: str,
     page_size: int,
     match_mode: str | None,
+    min_price: float | None = None,
 ) -> list[dict[str, Any]]:
     if time.time() < _paused_until:
         raise SearchUnavailable(_pause_reason)
@@ -467,7 +472,7 @@ def _fetch_listings(
             params={
                 "q": ebay_search_query(query, match_mode),
                 "limit": str(page_size),
-                "filter": _search_filter(country),
+                "filter": _search_filter(country, min_price),
             },
             headers={
                 "Authorization": f"Bearer {token}",
