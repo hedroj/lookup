@@ -43,6 +43,7 @@ class WatcherOut(BaseModel):
     storeIds: list[str]
     active: bool
     createdAt: datetime
+    lastScannedAt: datetime | None = None
     dealCount: int = 0
 
 

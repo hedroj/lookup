@@ -23,7 +23,7 @@ class _ScanSchedulerState extends ConsumerState<ScanScheduler> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(minutes: 3), (_) => _tick());
+    _timer = Timer.periodic(rescanEvery, (_) => _tick());
     WidgetsBinding.instance.addPostFrameCallback((_) => _runStartupScans());
   }
 
@@ -34,18 +34,23 @@ class _ScanSchedulerState extends ConsumerState<ScanScheduler> {
     try {
       await ref.read(countryProvider.future);
       final watchers = await ref.read(watchersProvider.future);
-      final deals = await ref.read(dealsProvider.future);
-      final pending = watchersPendingInitialScan(watchers: watchers, deals: deals);
-      if (pending.isEmpty) return;
+      final due = watchersDueForScan(watchers, DateTime.now());
+      if (due.isEmpty) return;
+      final before = await ref.read(alertsProvider.future);
 
-      for (final watcher in pending) {
+      for (final watcher in due) {
         if (!mounted) return;
+        // It may have been turned off or deleted while earlier ones were scanning.
+        final current = ref.read(watchersProvider).valueOrNull ?? const [];
+        if (!current.any((w) => w.id == watcher.id && w.active)) continue;
         try {
           await ref.read(watchersProvider.notifier).scan(watcher.id);
         } catch (e, st) {
           logAppError('startup-scan:${watcher.id}', e, st);
         }
       }
+      if (!mounted) return;
+      await announceBestDeals(ref, before);
     } catch (e, st) {
       logAppError('startup-scan', e, st);
     }

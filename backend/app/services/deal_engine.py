@@ -552,6 +552,7 @@ def _scan(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
         )
         notifications = 1
 
+    watcher.last_scanned_at = datetime.utcnow()
     db.commit()
     for deal in generated:
         db.refresh(deal)

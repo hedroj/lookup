@@ -53,6 +53,8 @@ def migrate_store_columns() -> None:
                 conn.execute(
                     text("ALTER TABLE watchers ADD COLUMN match_mode VARCHAR DEFAULT 'anyKeyword'")
                 )
+            if "last_scanned_at" not in watcher_cols:
+                conn.execute(text("ALTER TABLE watchers ADD COLUMN last_scanned_at DATETIME"))
 
 
 def store_matches_country(store: Store, country: str) -> bool:

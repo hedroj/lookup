@@ -76,7 +76,7 @@ First launch: Discover stores → check retailers → create a watcher (try “A
 - Deactivate a watcher from the Watchers tab or its edit screen to stop scanning it and hide it and its deals; the Watchers tab lists all watchers, filtered by active or inactive
 - Ranked deal feed with a best-deal badge
 - In-app banner on all platforms; local notifications on Android/iOS; browser notifications on Web when permitted
-- Periodic rescan every 3 minutes while the app is open
+- Rescan every 2 hours while the app is open, and on opening it for watchers last scanned more than 2 hours ago
 
 ## How offers work
 

@@ -2,7 +2,7 @@ import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.db import Base
 from app.models import AppNotification, Deal, Store, Watcher
+from app.routers.watchers import _watcher_out
 from app.services import deal_engine
 
 
@@ -63,6 +64,9 @@ class ParallelScansTest(unittest.TestCase):
         with session() as db:
             self.assertEqual(db.query(Deal).count(), 3)
             self.assertEqual(db.query(AppNotification).count(), 1)
+            watcher = db.get(Watcher, "w1")
+            self.assertLess(datetime.utcnow() - watcher.last_scanned_at, timedelta(minutes=1))
+            self.assertEqual(_watcher_out(db, watcher)["lastScannedAt"].utcoffset(), timedelta(0))
 
 
 if __name__ == "__main__":

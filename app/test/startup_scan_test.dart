@@ -3,7 +3,7 @@ import 'package:lookup_app/models/deal.dart';
 import 'package:lookup_app/models/watcher.dart';
 import 'package:lookup_app/utils/startup_scan.dart';
 
-Watcher _watcher(String id, {bool active = true}) => Watcher(
+Watcher _watcher(String id, {bool active = true, DateTime? lastScannedAt}) => Watcher(
       id: id,
       query: id,
       matchMode: 'anyKeyword',
@@ -13,6 +13,7 @@ Watcher _watcher(String id, {bool active = true}) => Watcher(
       active: active,
       createdAt: DateTime.utc(2026, 8, 24),
       dealCount: 0,
+      lastScannedAt: lastScannedAt,
     );
 
 Deal _deal(String watcherId) => Deal(
@@ -41,5 +42,28 @@ void main() {
     );
 
     expect(pending.map((w) => w.id).toList(), ['w2']);
+  });
+
+  test('watchersDueForScan returns active watchers not scanned for two hours', () {
+    final now = DateTime.utc(2026, 8, 24, 12);
+    final due = watchersDueForScan([
+      _watcher('never'),
+      _watcher('old', lastScannedAt: now.subtract(const Duration(hours: 2))),
+      _watcher('recent', lastScannedAt: now.subtract(const Duration(minutes: 119))),
+      _watcher('off', active: false),
+    ], now);
+
+    expect(due.map((w) => w.id).toList(), ['never', 'old']);
+  });
+
+  test('the last scan time from the API is read as UTC', () {
+    final watcher = Watcher.fromJson({
+      'id': 'w1',
+      'query': 'lamp',
+      'createdAt': '2026-08-24T12:00:00',
+      'lastScannedAt': '2026-08-24T12:00:00Z',
+    });
+
+    expect(watcher.lastScannedAt, DateTime.utc(2026, 8, 24, 12));
   });
 }

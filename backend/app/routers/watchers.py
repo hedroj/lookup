@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
@@ -20,6 +20,7 @@ router = APIRouter(prefix="/watchers", tags=["watchers"])
 def _watcher_out(db: Session, watcher: Watcher) -> dict:
     store_ids = [s for s in watcher.store_ids.split(",") if s]
     count = db.query(Deal).filter(Deal.watcher_id == watcher.id).count()
+    scanned = watcher.last_scanned_at
     return {
         "id": watcher.id,
         "query": watcher.query,
@@ -29,6 +30,8 @@ def _watcher_out(db: Session, watcher: Watcher) -> dict:
         "storeIds": store_ids,
         "active": watcher.active,
         "createdAt": watcher.created_at,
+        # Marked as UTC, so the app can compare it with its own clock.
+        "lastScannedAt": scanned.replace(tzinfo=timezone.utc) if scanned else None,
         "dealCount": count,
     }
 

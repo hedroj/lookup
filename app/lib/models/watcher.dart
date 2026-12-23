@@ -9,6 +9,7 @@ class Watcher {
     required this.createdAt,
     required this.dealCount,
     this.matchMode = 'anyKeyword',
+    this.lastScannedAt,
   });
 
   final String id;
@@ -19,6 +20,7 @@ class Watcher {
   final List<String> storeIds;
   final bool active;
   final DateTime createdAt;
+  final DateTime? lastScannedAt;
   final int dealCount;
 
   bool get isFullSentence => matchMode == 'fullSentence';
@@ -42,6 +44,7 @@ class Watcher {
       storeIds: storeIds ?? this.storeIds,
       active: active ?? this.active,
       createdAt: createdAt,
+      lastScannedAt: lastScannedAt,
       dealCount: dealCount ?? this.dealCount,
     );
   }
@@ -56,6 +59,7 @@ class Watcher {
       storeIds: (json['storeIds'] as List<dynamic>? ?? const []).cast<String>(),
       active: json['active'] as bool? ?? true,
       createdAt: DateTime.parse(json['createdAt'] as String),
+      lastScannedAt: DateTime.tryParse(json['lastScannedAt'] as String? ?? ''),
       dealCount: json['dealCount'] as int? ?? 0,
     );
   }

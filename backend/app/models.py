@@ -48,6 +48,7 @@ class Watcher(Base):
     store_ids: Mapped[str] = mapped_column(Text, nullable=False, default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    last_scanned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     deals: Mapped[list["Deal"]] = relationship(back_populates="watcher")
 
