@@ -136,6 +136,10 @@ class EtsyReuseTest(unittest.TestCase):
         self._search()
         self.assertEqual(self.calls, ["active", "batch"])
 
+    def test_titles_have_no_html_codes(self) -> None:
+        self.listings[0]["title"] = "Tappan Owner&#39;s Guide &amp; Manual"
+        self.assertEqual(self._search()[0]["title"], "Tappan Owner's Guide & Manual")
+
     def test_empty_results_are_reused(self) -> None:
         self.listings = []
         self.assertEqual(self._search(), [])

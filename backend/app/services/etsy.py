@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
 import threading
@@ -233,7 +234,8 @@ def _fetch_listings(query: str, params: dict[str, str | int | float]) -> list[di
         image = _listing_image(listing_with_images)
         mapped.append(
             {
-                "title": str(listing.get("title") or query).strip(),
+                # Etsy sends titles with HTML codes, such as &#39; for an apostrophe.
+                "title": html.unescape(str(listing.get("title") or query)).strip(),
                 "url": _listing_url(listing),
                 "imageUrl": image,
                 "currentPrice": current,
