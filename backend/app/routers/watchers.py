@@ -10,6 +10,7 @@ from app.deps import require_user_id
 from app.models import AppNotification, Deal, KnownDeal, Watcher, new_id
 from app.schemas import ScanResult, WatcherIn, WatcherOut
 from app.serializers import deal_to_out
+from app.services.background_scans import mark_seen
 from app.services.country import resolve_country
 from app.services.deal_engine import scan_watcher
 from app.services.query_match import normalize_match_mode
@@ -39,7 +40,10 @@ def _watcher_out(db: Session, watcher: Watcher) -> dict:
 def list_watchers(
     db: Session = Depends(get_db),
     user_id: str = Depends(require_user_id),
+    x_country: str | None = Header(default=None, alias="X-Country"),
 ):
+    # The app asks for this whenever it is opened.
+    mark_seen(db, user_id, x_country)
     rows = (
         db.query(Watcher)
         .filter(Watcher.user_id == user_id)

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db import Base, SessionLocal, engine, get_db
 from app.routers import deals, notifications, settings, stores, watchers
+from app.services import background_scans
 from app.services.bestbuy import status as bestbuy_status
 from app.services.ebay import status as ebay_status
 from app.services.etsy import status as etsy_status
@@ -45,6 +46,12 @@ def startup() -> None:
         seed_stores(db)
     finally:
         db.close()
+    background_scans.start()
+
+
+@app.on_event("shutdown")
+def shutdown() -> None:
+    background_scans.stop()
 
 
 @app.get("/health")
@@ -56,6 +63,7 @@ def health(db: Session = Depends(get_db)) -> dict:
         "walmart": walmart_status(),
         "bestbuy": bestbuy_status(),
         "googleShopping": google_shopping_status(db),
+        "backgroundScans": background_scans.status(),
         "liveStoreIds": configured_live_store_ids(),
     }
 

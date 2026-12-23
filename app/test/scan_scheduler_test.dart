@@ -13,6 +13,7 @@ class _FakeWatchers extends WatchersController {
   final Map<String, Duration> lastScans;
   final opened = <String>[];
   int scans = 0;
+  int polls = 0;
 
   @override
   Future<List<Watcher>> build() async => [
@@ -35,6 +36,9 @@ class _FakeWatchers extends WatchersController {
   Future<void> scanAll() async => scans++;
 
   @override
+  Future<void> poll() async => polls++;
+
+  @override
   Future<ScanResult> scan(String id) async {
     opened.add(id);
     return ScanResult(watcherId: id, dealsFound: 0, notificationsCreated: 0, deals: const []);
@@ -42,13 +46,37 @@ class _FakeWatchers extends WatchersController {
 }
 
 class _FakeDeals extends DealsController {
+  int polls = 0;
+
   @override
   Future<List<Deal>> build() async => const [];
+
+  @override
+  Future<void> poll() async => polls++;
 }
 
+AppAlert _alert(String id) => AppAlert(
+      id: id,
+      watcherId: 'w1',
+      dealId: 'd1',
+      title: 'New deal: $id',
+      body: '',
+      read: false,
+      createdAt: DateTime.utc(2026),
+    );
+
 class _FakeAlerts extends AlertsController {
+  List<AppAlert> onServer = [_alert('old')];
+  bool offline = false;
+
   @override
-  Future<List<AppAlert>> build() async => const [];
+  Future<List<AppAlert>> build() async => onServer;
+
+  @override
+  Future<void> poll() async {
+    if (offline) throw Exception('offline');
+    state = AsyncData(onServer);
+  }
 }
 
 class _FakeCountry extends CountryController {
@@ -56,20 +84,26 @@ class _FakeCountry extends CountryController {
   Future<String> build() async => 'CA';
 }
 
-Future<void> _open(WidgetTester tester, _FakeWatchers watchers) async {
+Future<ProviderContainer> _open(
+  WidgetTester tester,
+  _FakeWatchers watchers, {
+  _FakeDeals? deals,
+  _FakeAlerts? alerts,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         countryProvider.overrideWith(_FakeCountry.new),
         watchersProvider.overrideWith(() => watchers),
-        dealsProvider.overrideWith(_FakeDeals.new),
-        alertsProvider.overrideWith(_FakeAlerts.new),
+        dealsProvider.overrideWith(() => deals ?? _FakeDeals()),
+        alertsProvider.overrideWith(() => alerts ?? _FakeAlerts()),
       ],
       child: MaterialApp(
         home: ScanScheduler(
           child: Consumer(
             builder: (context, ref, child) {
               ref.watch(watchersProvider);
+              ref.watch(alertsProvider);
               return const SizedBox();
             },
           ),
@@ -78,19 +112,52 @@ Future<void> _open(WidgetTester tester, _FakeWatchers watchers) async {
     ),
   );
   await tester.pumpAndSettle();
+  return ProviderScope.containerOf(tester.element(find.byType(SizedBox).first));
 }
 
 void main() {
-  testWidgets('rescans every two hours', (tester) async {
+  testWidgets('checks for new results every five minutes without scanning', (tester) async {
+    final watchers = _FakeWatchers({'recent': Duration.zero});
+    final deals = _FakeDeals();
+    final alerts = _FakeAlerts();
+    final container = await _open(tester, watchers, deals: deals, alerts: alerts);
+
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pump();
+    expect((watchers.polls, deals.polls), (1, 1));
+    expect(container.read(inAppBannerProvider), isNull);
+
+    alerts.onServer = [_alert('fresh'), _alert('old')];
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pump();
+    expect(container.read(inAppBannerProvider)?.id, 'fresh');
+    expect((watchers.scans, watchers.opened.length), (0, 0));
+  });
+
+  testWidgets('returning to the app checks at once', (tester) async {
     final watchers = _FakeWatchers({'recent': Duration.zero});
     await _open(tester, watchers);
 
-    await tester.pump(const Duration(minutes: 119));
-    expect(watchers.scans, 0);
-    await tester.pump(const Duration(minutes: 1));
-    expect(watchers.scans, 1);
-    await tester.pump(const Duration(hours: 2));
-    expect(watchers.scans, 2);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    expect(watchers.polls, 1);
+  });
+
+  testWidgets('a failed check keeps what is shown', (tester) async {
+    final alerts = _FakeAlerts()..offline = true;
+    final container = await _open(tester, _FakeWatchers({'recent': Duration.zero}), alerts: alerts);
+
+    await tester.pump(const Duration(minutes: 5));
+    await tester.pump();
+    expect(container.read(alertsProvider).valueOrNull?.single.id, 'old');
+    expect(container.read(alertsProvider).hasError, isFalse);
   });
 
   testWidgets('opening the app rescans only watchers with old results', (tester) async {

@@ -139,3 +139,4 @@ class UserSettings(Base):
 
     user_id: Mapped[str] = mapped_column(String, primary_key=True)
     country: Mapped[str] = mapped_column(String, nullable=False, default="US")
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

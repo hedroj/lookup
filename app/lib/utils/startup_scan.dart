@@ -1,7 +1,7 @@
 import '../models/deal.dart';
 import '../models/watcher.dart';
 
-/// How often active watchers are rescanned.
+/// The server rescans active watchers this often. Older results mean it was off.
 const rescanEvery = Duration(hours: 2);
 
 /// Active watchers to scan when the app opens: never scanned, or not recently.

@@ -215,6 +215,12 @@ class WatchersController extends AsyncNotifier<List<Watcher>> {
     }
   }
 
+  /// Shows new results, but keeps the current ones if the server cannot be reached.
+  Future<void> poll() async {
+    final api = await lookupApi(ref);
+    state = AsyncData(await api.listWatchers());
+  }
+
   Future<void> scanAll() async {
     final api = await _api();
     final current = await api.listWatchers();
@@ -262,6 +268,12 @@ class DealsController extends AsyncNotifier<List<Deal>> {
     return api.listDeals();
   }
 
+  /// Shows new results, but keeps the current ones if the server cannot be reached.
+  Future<void> poll() async {
+    final api = await lookupApi(ref);
+    state = AsyncData(await api.listDeals());
+  }
+
   Future<void> refresh({bool keepPrevious = true}) async {
     ref.invalidate(ebayStatusProvider);
     if (keepPrevious) {
@@ -288,6 +300,12 @@ class AlertsController extends AsyncNotifier<List<AppAlert>> {
   Future<List<AppAlert>> build() async {
     final api = await lookupApi(ref);
     return api.listNotifications();
+  }
+
+  /// Shows new results, but keeps the current ones if the server cannot be reached.
+  Future<void> poll() async {
+    final api = await lookupApi(ref);
+    state = AsyncData(await api.listNotifications());
   }
 
   Future<void> markRead(String id) async {
@@ -353,6 +371,11 @@ final watcherByIdProvider = Provider.family<Watcher?, String>((ref, id) {
 
 Future<void> announceBestDeals(WidgetRef ref, List<AppAlert> before) async {
   await ref.read(alertsProvider.notifier).refresh();
+  await showNewAlert(ref, before);
+}
+
+/// Shows the latest alert that was not there [before], if any.
+Future<void> showNewAlert(WidgetRef ref, List<AppAlert> before) async {
   final after = ref.read(alertsProvider).valueOrNull ?? const [];
   final beforeIds = before.map((a) => a.id).toSet();
   final fresh = after.where((a) => !beforeIds.contains(a.id)).toList();

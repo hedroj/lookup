@@ -77,7 +77,8 @@ First launch: Discover stores → check retailers → create a watcher (try “A
 - Ranked deal feed with a best-deal badge
 - Alerts only for deals you have not been told about, or whose price dropped by more than 1%; a deal counts as new again after 7 days away
 - In-app banner on all platforms; local notifications on Android/iOS; browser notifications on Web when permitted
-- Rescan every 2 hours while the app is open, and on opening it for watchers last scanned more than 2 hours ago
+- The API scans active watchers every 2 hours (`SCAN_INTERVAL_MINUTES`), even while the app is closed, as long as the API is running; watchers pause when their owner has not opened the app for 14 days
+- The open app checks for new results every 5 minutes and whenever you return to it
 
 ## How offers work
 

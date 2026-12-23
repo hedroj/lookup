@@ -46,6 +46,11 @@ def migrate_store_columns() -> None:
                 conn.execute(text("ALTER TABLE deals ADD COLUMN seller_name VARCHAR DEFAULT ''"))
             if "source_token" not in deal_cols:
                 conn.execute(text("ALTER TABLE deals ADD COLUMN source_token TEXT DEFAULT ''"))
+    if "user_settings" in inspector.get_table_names():
+        settings_cols = {column["name"] for column in inspector.get_columns("user_settings")}
+        with engine.begin() as conn:
+            if "last_seen_at" not in settings_cols:
+                conn.execute(text("ALTER TABLE user_settings ADD COLUMN last_seen_at DATETIME"))
     if "notifications" in inspector.get_table_names():
         note_cols = {column["name"] for column in inspector.get_columns("notifications")}
         with engine.begin() as conn:

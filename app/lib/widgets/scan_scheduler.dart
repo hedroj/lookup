@@ -7,6 +7,10 @@ import '../providers/app_providers.dart';
 import '../utils/startup_scan.dart';
 import '../utils/user_errors.dart';
 
+/// How often the open app asks the server for new results.
+const checkEvery = Duration(minutes: 5);
+
+/// Catches up on opening, then shows what the server's own scans find.
 class ScanScheduler extends ConsumerStatefulWidget {
   const ScanScheduler({super.key, required this.child});
 
@@ -18,12 +22,14 @@ class ScanScheduler extends ConsumerStatefulWidget {
 
 class _ScanSchedulerState extends ConsumerState<ScanScheduler> {
   Timer? _timer;
+  late final AppLifecycleListener _lifecycle;
   bool _startupStarted = false;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(rescanEvery, (_) => _tick());
+    _timer = Timer.periodic(checkEvery, (_) => _check());
+    _lifecycle = AppLifecycleListener(onResume: _check);
     WidgetsBinding.instance.addPostFrameCallback((_) => _runStartupScans());
   }
 
@@ -56,18 +62,26 @@ class _ScanSchedulerState extends ConsumerState<ScanScheduler> {
     }
   }
 
-  Future<void> _tick() async {
-    final watchers = ref.read(watchersProvider).valueOrNull ?? const [];
-    if (watchers.where((w) => w.active).isEmpty) return;
-    final before = ref.read(alertsProvider).valueOrNull ?? const [];
-    await ref.read(watchersProvider.notifier).scanAll();
-    if (!mounted) return;
-    await announceBestDeals(ref, before);
+  Future<void> _check() async {
+    final before = ref.read(alertsProvider).valueOrNull;
+    try {
+      await ref.read(watchersProvider.notifier).poll();
+      if (!mounted) return;
+      await ref.read(dealsProvider.notifier).poll();
+      if (!mounted) return;
+      await ref.read(alertsProvider.notifier).poll();
+      // Without an earlier list there is no telling which alerts are new.
+      if (!mounted || before == null) return;
+      await showNewAlert(ref, before);
+    } catch (e, st) {
+      logAppError('check-for-results', e, st);
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 
