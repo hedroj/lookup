@@ -39,6 +39,7 @@ class WatcherIn(BaseModel):
     matchMode: str = "fullSentence"
     maxPrice: float | None = None
     minDiscountPercent: float = 0
+    matchEither: bool | None = None  # None keeps the current setting.
     storeIds: list[str] = Field(default_factory=list)
     active: bool = True
 
@@ -49,6 +50,7 @@ class WatcherOut(BaseModel):
     matchMode: str = "anyKeyword"
     maxPrice: float | None
     minDiscountPercent: float
+    matchEither: bool = False
     storeIds: list[str]
     active: bool
     createdAt: UtcDatetime
@@ -75,6 +77,7 @@ class DealOut(BaseModel):
     emptyReason: str = ""
     maxPrice: float | None = None
     minDiscountPercent: float = 0
+    matchEither: bool = False
     foundAt: UtcDatetime
     ebayEnv: str | None = None
     condition: str = ""

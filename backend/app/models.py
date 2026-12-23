@@ -45,6 +45,8 @@ class Watcher(Base):
     match_mode: Mapped[str] = mapped_column(String, nullable=False, default="anyKeyword")
     max_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     min_discount_percent: Mapped[float] = mapped_column(Float, default=0)
+    # True: a deal needs the max price or the discount. False: it needs both.
+    match_either: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     store_ids: Mapped[str] = mapped_column(Text, nullable=False, default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

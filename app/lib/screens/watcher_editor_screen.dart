@@ -22,6 +22,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
   final _query = TextEditingController();
   final _maxPrice = TextEditingController();
   double _minOff = 15;
+  bool _matchEither = false;
   final Set<String> _stores = {};
   String _matchMode = 'fullSentence';
   bool _active = true;
@@ -53,6 +54,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
       _maxPrice.text = watcher.maxPrice!.toStringAsFixed(0);
     }
     _minOff = watcher.minDiscountPercent;
+    _matchEither = watcher.matchEither;
     _active = watcher.active;
     _stores
       ..clear()
@@ -70,6 +72,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
       matchMode: _matchMode,
       maxPrice: max,
       minDiscountPercent: _minOff,
+      matchEither: _matchEither,
       storeIds: _stores.toList(),
       active: _active,
     );
@@ -160,6 +163,21 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
     } finally {
       if (mounted) setState(() => _discountBusy = false);
     }
+  }
+
+  String get _criteriaHint {
+    final max = double.tryParse(_maxPrice.text.trim());
+    final off = '${_minOff.round()}% off';
+    if (max == null) {
+      return _minOff > 0
+          ? 'No max price set, so deals only need at least $off.'
+          : 'No max price or discount set, so every listing counts.';
+    }
+    final price = '\$${max.toStringAsFixed(0)} or less';
+    if (_minOff <= 0) return 'No minimum discount set, so deals only need to be $price.';
+    return _matchEither
+        ? 'Deals that are $price, or at least $off at any price.'
+        : 'Only deals that are $price and at least $off.';
   }
 
   @override
@@ -253,10 +271,36 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
           TextField(
             controller: _maxPrice,
             keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
               prefixText: '\$ ',
               hintText: 'No cap',
             ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _MatchModeButton(
+                  label: 'Price and discount',
+                  selected: !_matchEither,
+                  onTap: () => setState(() => _matchEither = false),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MatchModeButton(
+                  label: 'Price or discount',
+                  selected: _matchEither,
+                  onTap: () => setState(() => _matchEither = true),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _criteriaHint,
+            style: const TextStyle(color: lookupMuted, fontSize: 13, height: 1.35),
           ),
           const SizedBox(height: 22),
           Row(

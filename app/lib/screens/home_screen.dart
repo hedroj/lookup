@@ -441,7 +441,9 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
               child: Row(
                 children: [
                   Text(
-                    'Min ${_off.round()}% off',
+                    watcher.copyWith(minDiscountPercent: _off).usesEither
+                        ? 'or min ${_off.round()}% off'
+                        : 'Min ${_off.round()}% off',
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                   ),
                   if (_busy || isScanning) ...[

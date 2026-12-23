@@ -107,9 +107,25 @@ def score_deal(
     return round(score, 2)
 
 
+def _either_is_enough(watcher: Watcher) -> bool:
+    """Whether a deal needs only the price or the discount. Takes both being set."""
+    return (
+        bool(watcher.match_either)
+        and watcher.max_price is not None
+        and watcher.min_discount_percent > 0
+    )
+
+
+def _search_max_price(watcher: Watcher) -> float | None:
+    """Price cap to send to stores: none if a big discount alone is enough."""
+    return None if _either_is_enough(watcher) else watcher.max_price
+
+
 def _matches_criteria(watcher: Watcher, current: float, discount: float) -> bool:
     under_cap = watcher.max_price is None or current <= watcher.max_price
     enough_off = discount >= watcher.min_discount_percent
+    if _either_is_enough(watcher):
+        return under_cap or enough_off
     return under_cap and enough_off
 
 
@@ -220,7 +236,8 @@ def _live_listings_no_match_reason(
             parts.append(f"min {watcher.min_discount_percent:.0f}% off")
         if watcher.max_price is not None:
             parts.append(f"max ${watcher.max_price:.0f}")
-        criteria = " and ".join(parts) if parts else "your price criteria"
+        joiner = " or " if _either_is_enough(watcher) else " and "
+        criteria = joiner.join(parts) if parts else "your price criteria"
         return (
             f"{store.name} found {title_hits} listing{'s' if title_hits != 1 else ''}, "
             f"but none met {criteria}. Listings with no sale price count as 0% off."
@@ -370,7 +387,7 @@ def _scan(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                             query,
                             country,
                             match_mode=match_mode,
-                            max_price=watcher.max_price,
+                            max_price=_search_max_price(watcher),
                         )
                         or []
                     )
@@ -415,7 +432,7 @@ def _scan(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                             query,
                             country,
                             match_mode=match_mode,
-                            max_price=watcher.max_price,
+                            max_price=_search_max_price(watcher),
                         )
                         or []
                     )
@@ -460,7 +477,7 @@ def _scan(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                             query,
                             country,
                             match_mode=match_mode,
-                            max_price=watcher.max_price,
+                            max_price=_search_max_price(watcher),
                         )
                         or []
                     )
@@ -489,7 +506,7 @@ def _scan(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                         db,
                         query,
                         country,
-                        max_price=watcher.max_price,
+                        max_price=_search_max_price(watcher),
                         skip_sellers=_directly_searched_sellers(),
                     )
                 except google_api.SearchUnavailable as exc:

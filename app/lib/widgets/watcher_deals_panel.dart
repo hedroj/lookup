@@ -36,11 +36,7 @@ class WatcherDealsPanel extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            [
-              watcher.isFullSentence ? 'Full sentence' : 'Any keyword',
-              if (watcher.maxPrice != null) 'Max \$${watcher.maxPrice!.toStringAsFixed(0)}',
-              'Min ${watcher.minDiscountPercent.round()}% off',
-            ].join(' · '),
+            watcher.criteriaLabel,
             style: const TextStyle(color: lookupMuted, fontSize: 12, height: 1.35),
           ),
         ],

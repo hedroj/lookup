@@ -26,6 +26,7 @@ def _watcher_out(db: Session, watcher: Watcher) -> dict:
         "matchMode": normalize_match_mode(getattr(watcher, "match_mode", None)),
         "maxPrice": watcher.max_price,
         "minDiscountPercent": watcher.min_discount_percent,
+        "matchEither": watcher.match_either,
         "storeIds": store_ids,
         "active": watcher.active,
         "createdAt": watcher.created_at,
@@ -64,6 +65,7 @@ def create_watcher(
         match_mode=normalize_match_mode(body.matchMode),
         max_price=body.maxPrice,
         min_discount_percent=body.minDiscountPercent,
+        match_either=bool(body.matchEither),
         store_ids=",".join(body.storeIds),
         active=body.active,
         created_at=datetime.utcnow(),
@@ -95,6 +97,8 @@ def update_watcher(
     watcher.match_mode = normalize_match_mode(body.matchMode)
     watcher.max_price = body.maxPrice
     watcher.min_discount_percent = body.minDiscountPercent
+    if body.matchEither is not None:
+        watcher.match_either = body.matchEither
     watcher.store_ids = ",".join(body.storeIds)
     watcher.active = body.active
     db.commit()

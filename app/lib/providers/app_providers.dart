@@ -157,6 +157,7 @@ class WatchersController extends AsyncNotifier<List<Watcher>> {
               maxPrice: draft.maxPrice,
               clearMaxPrice: draft.maxPrice == null,
               minDiscountPercent: draft.minDiscountPercent,
+              matchEither: draft.matchEither,
               storeIds: draft.storeIds,
               active: draft.active,
             )

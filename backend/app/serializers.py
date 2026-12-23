@@ -55,14 +55,17 @@ def deal_to_out(deal: Deal, store: Store | None = None, watcher=None, watcher_qu
     query = watcher_query
     max_price = None
     min_off = 0.0
+    match_either = False
     if watcher is not None:
         query = watcher.query
         max_price = watcher.max_price
         min_off = watcher.min_discount_percent
+        match_either = watcher.match_either
     elif not query and getattr(deal, "watcher", None) is not None:
         query = deal.watcher.query
         max_price = deal.watcher.max_price
         min_off = deal.watcher.min_discount_percent
+        match_either = deal.watcher.match_either
     return {
         "id": deal.id,
         "watcherId": deal.watcher_id,
@@ -82,6 +85,7 @@ def deal_to_out(deal: Deal, store: Store | None = None, watcher=None, watcher_qu
         "emptyReason": deal.empty_reason or "",
         "maxPrice": max_price,
         "minDiscountPercent": min_off,
+        "matchEither": match_either,
         "foundAt": deal.found_at,
         "ebayEnv": ebay_env() if _is_ebay(deal, store) else None,
         "condition": getattr(deal, "condition", "") or "",

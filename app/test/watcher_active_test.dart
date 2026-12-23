@@ -179,6 +179,30 @@ void main() {
     expect(find.text('Inactive (2)'), findsOneWidget);
   });
 
+  testWidgets('a deal can need the price or the discount', (tester) async {
+    final watchers = both();
+    await _pump(tester, watchers, '/watchers/w2/edit');
+    expect(find.text('Only deals that are \$150 or less and at least 15% off.'), findsOneWidget);
+
+    await tester.tap(find.text('Price or discount'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deals that are \$150 or less, or at least 15% off at any price.'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(watchers.saved.single.matchEither, isTrue);
+    expect(watchers.saved.single.toJson()['matchEither'], isTrue);
+  });
+
+  test('criteria labels say "or" only when both limits are set', () {
+    final watcher = _watcher('w1', 'AirPods').copyWith(matchEither: true);
+    expect(watcher.criteriaLabel, 'Any keyword · Max \$150 or min 15% off');
+    expect(watcher.copyWith(matchEither: false).criteriaLabel, 'Any keyword · Max \$150 · Min 15% off');
+    expect(watcher.copyWith(clearMaxPrice: true).criteriaLabel, 'Any keyword · Min 15% off');
+    expect(watcher.copyWith(minDiscountPercent: 0).criteriaLabel, 'Any keyword · Max \$150 · Min 0% off');
+    expect(WatcherDraft.fromWatcher(watcher).matchEither, isTrue);
+  });
+
   testWidgets('activating saves and scans at once', (tester) async {
     final watchers = both();
     await _pump(tester, watchers, '/watchers/w2/edit');

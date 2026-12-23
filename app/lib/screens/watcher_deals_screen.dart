@@ -155,12 +155,7 @@ class _WatcherDealsScreenState extends ConsumerState<WatcherDealsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
                 Text(
-                  [
-                    activeWatcher.isFullSentence ? 'Full sentence' : 'Any keyword',
-                    if (activeWatcher.maxPrice != null)
-                      'Max \$${activeWatcher.maxPrice!.toStringAsFixed(0)}',
-                    'Min ${activeWatcher.minDiscountPercent.round()}% off',
-                  ].join(' · '),
+                  activeWatcher.criteriaLabel,
                   style: const TextStyle(color: lookupMuted, fontSize: 12, height: 1.35),
                 ),
                 GroupedMatches(
