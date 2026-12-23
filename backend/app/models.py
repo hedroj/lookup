@@ -92,12 +92,25 @@ class AppNotification(Base):
     user_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
     watcher_id: Mapped[str] = mapped_column(ForeignKey("watchers.id"), nullable=False)
     deal_id: Mapped[str] = mapped_column(ForeignKey("deals.id"), nullable=False)
+    # Finds the deal again after a scan has replaced it.
+    deal_key: Mapped[str] = mapped_column(String, nullable=False, default="")
     title: Mapped[str] = mapped_column(String, nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     read: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     deal: Mapped["Deal"] = relationship()
+
+
+class KnownDeal(Base):
+    """A deal the watcher's owner has already been told about."""
+
+    __tablename__ = "known_deals"
+
+    watcher_id: Mapped[str] = mapped_column(ForeignKey("watchers.id"), primary_key=True)
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    price: Mapped[float] = mapped_column(Float, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
 class SearchCache(Base):

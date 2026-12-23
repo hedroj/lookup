@@ -22,7 +22,16 @@ class DealDetailScreen extends ConsumerWidget {
     if (deal == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('Deal not found. Run a scan and try again.')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: Text(
+              'This deal is no longer in your results. It may have ended or changed price.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: lookupMuted, height: 1.4),
+            ),
+          ),
+        ),
       );
     }
 

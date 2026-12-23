@@ -75,6 +75,7 @@ First launch: Discover stores → check retailers → create a watcher (try “A
 - Watchers with keywords, max price, and minimum discount; a deal can need both the price and the discount, or either one
 - Deactivate a watcher from the Watchers tab or its edit screen to stop scanning it and hide it and its deals; the Watchers tab lists all watchers, filtered by active or inactive
 - Ranked deal feed with a best-deal badge
+- Alerts only for deals you have not been told about, or whose price dropped by more than 1%; a deal counts as new again after 7 days away
 - In-app banner on all platforms; local notifications on Android/iOS; browser notifications on Web when permitted
 - Rescan every 2 hours while the app is open, and on opening it for watchers last scanned more than 2 hours ago
 

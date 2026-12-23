@@ -34,7 +34,7 @@ class NotificationsScreen extends ConsumerWidget {
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
-                  'When a scan finds a best deal that meets your criteria, it lands here.',
+                  'When a scan finds a new deal or a price drop that meets your criteria, it lands here.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: lookupMuted, height: 1.4),
                 ),

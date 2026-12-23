@@ -46,6 +46,13 @@ def migrate_store_columns() -> None:
                 conn.execute(text("ALTER TABLE deals ADD COLUMN seller_name VARCHAR DEFAULT ''"))
             if "source_token" not in deal_cols:
                 conn.execute(text("ALTER TABLE deals ADD COLUMN source_token TEXT DEFAULT ''"))
+    if "notifications" in inspector.get_table_names():
+        note_cols = {column["name"] for column in inspector.get_columns("notifications")}
+        with engine.begin() as conn:
+            if "deal_key" not in note_cols:
+                conn.execute(
+                    text("ALTER TABLE notifications ADD COLUMN deal_key VARCHAR NOT NULL DEFAULT ''")
+                )
     if "watchers" in inspector.get_table_names():
         watcher_cols = {column["name"] for column in inspector.get_columns("watchers")}
         with engine.begin() as conn:

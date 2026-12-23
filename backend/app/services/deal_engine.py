@@ -8,13 +8,14 @@ from urllib.parse import quote_plus
 
 from sqlalchemy.orm import Session
 
-from app.models import AppNotification, Deal, Store, StorePreference, Watcher, new_id
+from app.models import Deal, Store, StorePreference, Watcher, new_id
 from app.services.country import resolve_country
 from app.services import bestbuy as bestbuy_api
 from app.services import ebay as ebay_api
 from app.services import etsy as etsy_api
 from app.services import google_shopping as google_api
 from app.services import walmart as walmart_api
+from app.services.deal_alerts import update_alerts
 from app.services.query_match import (
     MATCH_FULL_SENTENCE,
     normalize_match_mode,
@@ -531,43 +532,20 @@ def _scan(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
 
     # Replace the previous results only now, so no write lock is held while
     # stores are searched.
-    old_ids = [row.id for row in db.query(Deal.id).filter(Deal.watcher_id == watcher.id)]
-    if old_ids:
-        db.query(AppNotification).filter(AppNotification.deal_id.in_(old_ids)).delete(
-            synchronize_session=False
-        )
-        db.query(Deal).filter(Deal.id.in_(old_ids)).delete(synchronize_session=False)
+    old_deals = db.query(Deal).filter(Deal.watcher_id == watcher.id).all()
 
     real = [deal for deal in generated if not deal.is_empty]
     ranked = sorted(real, key=lambda d: d.score, reverse=True)
     if ranked:
         ranked[0].is_best = True
 
-    notifications = 0
     for deal in generated:
         db.add(deal)
-
-    db.flush()
-
-    best = next((d for d in generated if d.is_best), None)
-    if best is not None:
-        db.add(
-            AppNotification(
-                id=new_id(),
-                user_id=watcher.user_id,
-                watcher_id=watcher.id,
-                deal_id=best.id,
-                title=f"Best deal: {best.title}",
-                body=(
-                    f"{best.discount_percent:.0f}% off at "
-                    f"{best.seller_name or next((s.name for s in stores if s.id == best.store_id), best.store_id)} "
-                    f"— ${best.current_price:.2f} (was ${best.original_price:.2f})"
-                ),
-                read=False,
-                created_at=datetime.utcnow(),
-            )
-        )
-        notifications = 1
+    notifications = update_alerts(
+        db, watcher, [deal for deal in old_deals if not deal.is_empty], real, stores
+    )
+    for deal in old_deals:
+        db.delete(deal)
 
     watcher.last_scanned_at = datetime.utcnow()
     db.commit()

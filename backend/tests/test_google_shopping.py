@@ -157,9 +157,9 @@ class GoogleShoppingTest(unittest.TestCase):
             patch.object(deal_engine, "resolve_store_ids", return_value=[store.id]),
             patch.object(deal_engine, "_directly_searched_sellers", return_value=("ebay",)),
         ):
-            deal_engine.scan_watcher(self.db, watcher)
+            _, first_notes = deal_engine.scan_watcher(self.db, watcher)
             deals, notes = deal_engine.scan_watcher(self.db, watcher)
-        self.assertEqual(notes, 1)
+        self.assertEqual((first_notes, notes), (1, 0))
         self.assertEqual(self.db.query(Deal).count(), 2)
         self.assertEqual(self.get.call_count, 1)
         out = [deal_to_out(d, store, watcher) for d in deals]

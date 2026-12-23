@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import require_user_id
-from app.models import Deal, Watcher, new_id
+from app.models import AppNotification, Deal, KnownDeal, Watcher, new_id
 from app.schemas import ScanResult, WatcherIn, WatcherOut
 from app.serializers import deal_to_out
 from app.services.country import resolve_country
@@ -119,14 +119,8 @@ def delete_watcher(
     )
     if watcher is None:
         raise HTTPException(status_code=404, detail="Watcher not found")
-    from app.models import AppNotification
-
-    deal_ids = [d.id for d in db.query(Deal).filter(Deal.watcher_id == watcher.id).all()]
-    if deal_ids:
-        db.query(AppNotification).filter(AppNotification.deal_id.in_(deal_ids)).delete(
-            synchronize_session=False
-        )
-    db.query(Deal).filter(Deal.watcher_id == watcher.id).delete(synchronize_session=False)
+    for model in (AppNotification, KnownDeal, Deal):
+        db.query(model).filter(model.watcher_id == watcher.id).delete(synchronize_session=False)
     db.delete(watcher)
     db.commit()
     return {"ok": True}
