@@ -169,23 +169,30 @@ class WatchersController extends AsyncNotifier<List<Watcher>> {
   }
 
   Future<void> setMinDiscount(String id, double minOff) async {
-    final current = state.valueOrNull ?? const <Watcher>[];
-    Watcher? watcher;
-    for (final item in current) {
-      if (item.id == id) watcher = item;
-    }
+    final watcher = _byId(id);
     if (watcher == null) return;
-    await save(
-      id,
-      WatcherDraft(
-        query: watcher.query,
-        matchMode: watcher.matchMode,
-        maxPrice: watcher.maxPrice,
-        minDiscountPercent: minOff,
-        storeIds: watcher.storeIds,
-        active: watcher.active,
-      ),
-    );
+    await save(id, WatcherDraft.fromWatcher(watcher.copyWith(minDiscountPercent: minOff)));
+  }
+
+  /// Turns a watcher on or off. An inactive watcher keeps its settings and
+  /// deals but is not scanned.
+  Future<void> setActive(String id, bool active) async {
+    final watcher = _byId(id);
+    if (watcher == null || watcher.active == active) return;
+    final previous = state;
+    try {
+      await save(id, WatcherDraft.fromWatcher(watcher.copyWith(active: active)));
+    } catch (_) {
+      state = previous;
+      rethrow;
+    }
+  }
+
+  Watcher? _byId(String id) {
+    for (final watcher in state.valueOrNull ?? const <Watcher>[]) {
+      if (watcher.id == id) return watcher;
+    }
+    return null;
   }
 
   Future<void> remove(String id) async {
@@ -214,10 +221,16 @@ class WatchersController extends AsyncNotifier<List<Watcher>> {
     final current = await api.listWatchers();
     final active = current.where((w) => w.active).toList();
     if (active.isEmpty) return;
+    state = AsyncData(current);
 
     _setWatchersScanning(ref, active.map((w) => w.id));
     try {
       for (final watcher in active) {
+        // It may have been turned off or deleted while earlier ones were scanning.
+        if (_byId(watcher.id)?.active != true) {
+          _setWatcherScanning(ref, watcher.id, false);
+          continue;
+        }
         await api.scanWatcher(watcher.id);
         _setWatcherScanning(ref, watcher.id, false);
         await refresh();

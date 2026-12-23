@@ -102,8 +102,8 @@ class _WatcherDealsScreenState extends ConsumerState<WatcherDealsScreen> {
             )
           else
             IconButton(
-              tooltip: 'Scan this watcher',
-              onPressed: _scan,
+              tooltip: activeWatcher.active ? 'Scan this watcher' : 'Activate to scan',
+              onPressed: activeWatcher.active ? _scan : null,
               icon: const Icon(Icons.radar),
             ),
         ],

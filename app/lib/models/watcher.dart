@@ -71,6 +71,15 @@ class WatcherDraft {
     this.active = true,
   });
 
+  factory WatcherDraft.fromWatcher(Watcher watcher) => WatcherDraft(
+        query: watcher.query,
+        matchMode: watcher.matchMode,
+        maxPrice: watcher.maxPrice,
+        minDiscountPercent: watcher.minDiscountPercent,
+        storeIds: watcher.storeIds,
+        active: watcher.active,
+      );
+
   final String query;
   final String matchMode;
   final double? maxPrice;

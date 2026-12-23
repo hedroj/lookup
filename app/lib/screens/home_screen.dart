@@ -321,6 +321,7 @@ class _HomeWatcherCard extends ConsumerStatefulWidget {
 class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
   double? _draftOff;
   bool _busy = false;
+  bool _toggling = false;
 
   double get _off {
     final raw = _draftOff ?? widget.watcher.minDiscountPercent;
@@ -328,7 +329,7 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
   }
 
   Future<void> _runScan() async {
-    if (_busy || ref.read(scanningWatcherIdsProvider).contains(widget.watcher.id)) return;
+    if (ref.read(scanningWatcherIdsProvider).contains(widget.watcher.id)) return;
     try {
       final before = ref.read(alertsProvider).valueOrNull ?? const [];
       await ref.read(watchersProvider.notifier).scan(widget.watcher.id);
@@ -350,6 +351,27 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
     }
   }
 
+  Future<void> _setActive(bool active) async {
+    if (_toggling) return;
+    setState(() => _toggling = true);
+    try {
+      await ref.read(watchersProvider.notifier).setActive(widget.watcher.id, active);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            userErrorMessage(e, fallback: "Couldn't update the watcher. Try again in a moment."),
+          ),
+        ),
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _toggling = false);
+    }
+    if (active && mounted) await _runScan();
+  }
+
   Future<void> _commit(double value) async {
     if (_busy || ref.read(scanningWatcherIdsProvider).contains(widget.watcher.id)) return;
     if (value.round() == widget.watcher.minDiscountPercent.round()) {
@@ -359,7 +381,7 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
     setState(() => _busy = true);
     try {
       await ref.read(watchersProvider.notifier).setMinDiscount(widget.watcher.id, value);
-      if (!mounted) return;
+      if (!mounted || !widget.watcher.active) return;
       await _runScan();
     } finally {
       if (mounted) {
@@ -395,7 +417,11 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
                         children: [
                           Text(
                             watcher.query,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                              color: watcher.active ? null : lookupMuted,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -418,15 +444,18 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
                   icon: const Icon(Icons.edit_outlined, color: lookupCream),
                 ),
                 IconButton(
-                  tooltip: 'Scan now',
-                  onPressed: _busy || isScanning ? null : _runScan,
+                  tooltip: watcher.active ? 'Scan now' : 'Activate to scan',
+                  onPressed: _busy || isScanning || !watcher.active ? null : _runScan,
                   icon: isScanning
                       ? const SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2, color: lookupLime),
                         )
-                      : Icon(Icons.radar, color: _busy ? lookupMuted : lookupLime),
+                      : Icon(
+                          Icons.radar,
+                          color: _busy || !watcher.active ? lookupMuted : lookupLime,
+                        ),
                 ),
               ],
             ),
@@ -446,6 +475,21 @@ class _HomeWatcherCardState extends ConsumerState<_HomeWatcherCard> {
                       child: CircularProgressIndicator(strokeWidth: 2, color: lookupLime),
                     ),
                   ],
+                  const Spacer(),
+                  Text(
+                    watcher.active ? 'Active' : 'Inactive',
+                    style: const TextStyle(color: lookupMuted, fontSize: 12),
+                  ),
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: watcher.active ? 'Deactivate watcher' : 'Activate watcher',
+                    child: Switch(
+                      value: watcher.active,
+                      activeTrackColor: lookupLime,
+                      activeThumbColor: lookupOnLime,
+                      onChanged: _toggling ? null : _setActive,
+                    ),
+                  ),
                 ],
               ),
             ),

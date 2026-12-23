@@ -59,7 +59,7 @@ class DealsScreen extends ConsumerWidget {
           else
             IconButton(
               tooltip: 'Scan all watchers',
-              onPressed: watchers.isEmpty
+              onPressed: watchers.every((w) => !w.active)
                   ? null
                   : () async {
                       final before = ref.read(alertsProvider).valueOrNull ?? const [];
@@ -91,13 +91,15 @@ class DealsScreen extends ConsumerWidget {
             (section) => section.feed.matches.isNotEmpty || section.feed.missingStores.isNotEmpty,
           );
           if (!hasContent) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(32),
+                padding: const EdgeInsets.all(32),
                 child: Text(
-                  'No deals yet. Create a watcher and scan to fill this board.',
+                  watchers.isNotEmpty && activeWatchers.isEmpty
+                      ? 'All your watchers are inactive. Activate one on the home screen to see its deals.'
+                      : 'No deals yet. Create a watcher and scan to fill this board.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: lookupMuted, height: 1.4),
+                  style: const TextStyle(color: lookupMuted, height: 1.4),
                 ),
               ),
             );

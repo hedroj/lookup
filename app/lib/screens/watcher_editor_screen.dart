@@ -23,6 +23,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
   double _minOff = 15;
   final Set<String> _stores = {};
   String _matchMode = 'fullSentence';
+  bool _active = true;
   bool _loaded = false;
   bool _saving = false;
   bool _discountBusy = false;
@@ -50,6 +51,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
       _maxPrice.text = watcher.maxPrice!.toStringAsFixed(0);
     }
     _minOff = watcher.minDiscountPercent;
+    _active = watcher.active;
     _stores
       ..clear()
       ..addAll(watcher.storeIds);
@@ -67,12 +69,17 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
       maxPrice: max,
       minDiscountPercent: _minOff,
       storeIds: _stores.toList(),
+      active: _active,
     );
     try {
       final editing = widget.watcherId != null;
       final before = ref.read(alertsProvider).valueOrNull ?? const [];
       if (editing) {
         await ref.read(watchersProvider.notifier).save(widget.watcherId!, draft);
+        if (!_active) {
+          if (mounted) context.go('/');
+          return;
+        }
         await ref.read(watchersProvider.notifier).scan(widget.watcherId!);
       } else {
         final created = await ref.read(watchersProvider.notifier).create(draft);
@@ -99,7 +106,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
     });
     try {
       await ref.read(watchersProvider.notifier).setMinDiscount(id, value);
-      if (!mounted) return;
+      if (!mounted || watcher?.active == false) return;
       final before = ref.read(alertsProvider).valueOrNull ?? const [];
       await ref.read(watchersProvider.notifier).scan(id);
       if (!mounted) return;
@@ -141,6 +148,21 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
         children: [
+          if (editing) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Active', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text(
+                'Inactive watchers keep their settings but are not scanned.',
+                style: TextStyle(color: lookupMuted, fontSize: 13),
+              ),
+              value: _active,
+              activeTrackColor: lookupLime,
+              activeThumbColor: lookupOnLime,
+              onChanged: _saving ? null : (value) => setState(() => _active = value),
+            ),
+            const SizedBox(height: 12),
+          ],
           const Text('What are you hunting?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           const SizedBox(height: 8),
           TextField(
@@ -264,9 +286,9 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
             child: Text(
               _saving
                   ? 'Saving…'
-                  : editing
+                  : _active
                       ? 'Save and scan'
-                      : 'Save and scan',
+                      : 'Save',
             ),
           ),
         ),
