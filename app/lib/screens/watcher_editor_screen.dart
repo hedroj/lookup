@@ -6,6 +6,7 @@ import '../models/store.dart';
 import '../models/watcher.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import '../utils/user_errors.dart';
 import '../widgets/store_checklist.dart';
 
 class WatcherEditorScreen extends ConsumerStatefulWidget {
@@ -27,6 +28,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
   bool _loaded = false;
   bool _saving = false;
   bool _discountBusy = false;
+  bool _activeBusy = false;
 
   @override
   void dispose() {
@@ -77,7 +79,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
       if (editing) {
         await ref.read(watchersProvider.notifier).save(widget.watcherId!, draft);
         if (!_active) {
-          if (mounted) context.go('/');
+          if (mounted) context.go('/watchers');
           return;
         }
         await ref.read(watchersProvider.notifier).scan(widget.watcherId!);
@@ -88,8 +90,52 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
       if (!mounted) return;
       await announceBestDeals(ref, before);
       if (mounted) context.go('/deals');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            userErrorMessage(e, fallback: "Couldn't save and scan. Try again in a moment."),
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Saved as soon as it is switched, so leaving with Back keeps the change.
+  Future<void> _commitActive(bool active) async {
+    final id = widget.watcherId;
+    if (id == null || _saving || _activeBusy) return;
+    setState(() {
+      _active = active;
+      _activeBusy = true;
+    });
+    final watchers = ref.read(watchersProvider.notifier);
+    var saved = false;
+    try {
+      await watchers.setActive(id, active);
+      saved = true;
+      if (mounted) setState(() => _activeBusy = false);
+      if (active) await watchers.scan(id);
+    } catch (e) {
+      if (!mounted) return;
+      if (!saved) setState(() => _active = !active);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            userErrorMessage(
+              e,
+              fallback: saved
+                  ? "Scan couldn't finish. Try again in a moment."
+                  : "Couldn't update the watcher. Try again in a moment.",
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _activeBusy = false);
     }
   }
 
@@ -153,13 +199,13 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
               contentPadding: EdgeInsets.zero,
               title: const Text('Active', style: TextStyle(fontWeight: FontWeight.w800)),
               subtitle: const Text(
-                'Inactive watchers keep their settings but are not scanned.',
+                'Inactive watchers are not scanned and only appear in the Watchers tab.',
                 style: TextStyle(color: lookupMuted, fontSize: 13),
               ),
               value: _active,
               activeTrackColor: lookupLime,
               activeThumbColor: lookupOnLime,
-              onChanged: _saving ? null : (value) => setState(() => _active = value),
+              onChanged: _saving || _activeBusy ? null : _commitActive,
             ),
             const SizedBox(height: 12),
           ],
@@ -282,7 +328,7 @@ class _WatcherEditorScreenState extends ConsumerState<WatcherEditorScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton(
-            onPressed: _saving ? null : _save,
+            onPressed: _saving || _activeBusy ? null : _save,
             child: Text(
               _saving
                   ? 'Saving…'

@@ -5,14 +5,13 @@ import 'package:lookup_app/models/deal.dart';
 import 'package:lookup_app/models/notification.dart';
 import 'package:lookup_app/models/store.dart';
 import 'package:lookup_app/models/watcher.dart';
+import 'package:lookup_app/navigation/app_router.dart';
 import 'package:lookup_app/providers/app_providers.dart';
-import 'package:lookup_app/screens/home_screen.dart';
-import 'package:lookup_app/screens/watcher_editor_screen.dart';
 import 'package:lookup_app/theme/app_theme.dart';
 
-Watcher _watcher({required bool active}) => Watcher(
-      id: 'w1',
-      query: 'AirPods',
+Watcher _watcher(String id, String query, {bool active = true}) => Watcher(
+      id: id,
+      query: query,
       matchMode: 'anyKeyword',
       maxPrice: 150,
       minDiscountPercent: 15,
@@ -23,21 +22,24 @@ Watcher _watcher({required bool active}) => Watcher(
     );
 
 class _FakeWatchers extends WatchersController {
-  _FakeWatchers(this.initial, {this.failSave = false});
+  _FakeWatchers(this.watchers, {this.failSave = false});
 
-  final Watcher initial;
+  List<Watcher> watchers;
   final bool failSave;
   final saved = <WatcherDraft>[];
   final scanned = <String>[];
 
   @override
-  Future<List<Watcher>> build() async => [initial];
+  Future<List<Watcher>> build() async => watchers;
 
   @override
   Future<void> save(String id, WatcherDraft draft) async {
-    saved.add(draft);
-    state = AsyncData([initial.copyWith(active: draft.active)]);
     if (failSave) throw Exception('offline');
+    saved.add(draft);
+    watchers = [
+      for (final w in watchers) w.id == id ? w.copyWith(active: draft.active) : w,
+    ];
+    state = AsyncData(watchers);
   }
 
   @override
@@ -62,7 +64,7 @@ class _FakeAlerts extends AlertsController {
   Future<List<AppAlert>> build() async => const [];
 }
 
-Future<void> _pump(WidgetTester tester, _FakeWatchers watchers, Widget screen) async {
+Future<void> _pump(WidgetTester tester, _FakeWatchers watchers, String location) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -72,17 +74,55 @@ Future<void> _pump(WidgetTester tester, _FakeWatchers watchers, Widget screen) a
         alertsProvider.overrideWith(_FakeAlerts.new),
         ebayStatusProvider.overrideWith((ref) => throw Exception('no server in tests')),
       ],
-      child: MaterialApp(theme: buildLookupTheme(), home: screen),
+      child: MaterialApp.router(theme: buildLookupTheme(), routerConfig: appRouter),
     ),
   );
+  appRouter.go(location);
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('turning a watcher off keeps its settings and does not scan', (tester) async {
-    final watchers = _FakeWatchers(_watcher(active: true));
-    await _pump(tester, watchers, const HomeScreen());
+  _FakeWatchers both({bool failSave = false}) => _FakeWatchers(
+        [_watcher('w1', 'AirPods'), _watcher('w2', 'Desk lamp', active: false)],
+        failSave: failSave,
+      );
 
+  testWidgets('home shows only active watchers and no switch', (tester) async {
+    await _pump(tester, both(), '/');
+
+    expect(find.text('AirPods'), findsOneWidget);
+    expect(find.text('Desk lamp'), findsNothing);
+    expect(find.byType(Switch), findsNothing);
+  });
+
+  testWidgets('home explains when every watcher is inactive', (tester) async {
+    await _pump(tester, _FakeWatchers([_watcher('w1', 'AirPods', active: false)]), '/');
+
+    expect(find.textContaining('All your watchers are inactive'), findsOneWidget);
+    expect(find.text('Create your first watcher'), findsNothing);
+  });
+
+  testWidgets('the Watchers tab lists all and filters by state', (tester) async {
+    await _pump(tester, both(), '/');
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Watchers'));
+    await tester.pumpAndSettle();
+    expect(find.text('AirPods'), findsOneWidget);
+    expect(find.text('Desk lamp'), findsOneWidget);
+
+    await tester.tap(find.text('Active (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('AirPods'), findsOneWidget);
+    expect(find.text('Desk lamp'), findsNothing);
+
+    await tester.tap(find.text('Inactive (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('AirPods'), findsNothing);
+    expect(find.text('Desk lamp'), findsOneWidget);
+  });
+
+  testWidgets('deactivating saves at once, keeps settings and does not scan', (tester) async {
+    final watchers = both();
+    await _pump(tester, watchers, '/watchers/w1/edit');
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
 
@@ -94,38 +134,43 @@ void main() {
     expect(draft.minDiscountPercent, 15);
     expect(draft.storeIds, ['ebay']);
     expect(watchers.scanned, isEmpty);
-    expect(find.text('Inactive'), findsOneWidget);
-    expect(find.byTooltip('Activate to scan'), findsOneWidget);
+
+    // Saving other changes afterwards must not turn it back on.
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(watchers.saved.last.active, isFalse);
+    expect(watchers.scanned, isEmpty);
+    expect(find.text('Inactive (2)'), findsOneWidget);
   });
 
-  testWidgets('turning a watcher on scans it right away', (tester) async {
-    final watchers = _FakeWatchers(_watcher(active: false));
-    await _pump(tester, watchers, const HomeScreen());
-
+  testWidgets('activating saves and scans at once', (tester) async {
+    final watchers = both();
+    await _pump(tester, watchers, '/watchers/w2/edit');
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
 
     expect(watchers.saved.single.active, isTrue);
-    expect(watchers.scanned, ['w1']);
-    expect(find.text('Active'), findsOneWidget);
+    expect(watchers.scanned, ['w2']);
+    // The scan failed here, but the watcher was saved and stays on.
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
   });
 
   testWidgets('a failed change puts the switch back', (tester) async {
-    final watchers = _FakeWatchers(_watcher(active: true), failSave: true);
-    await _pump(tester, watchers, const HomeScreen());
-
+    await _pump(tester, both(failSave: true), '/watchers/w1/edit');
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
 
-    expect(find.text('Active'), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(find.byType(SnackBar), findsWidgets);
   });
 
-  testWidgets('the editor opens an inactive watcher as inactive', (tester) async {
-    final watchers = _FakeWatchers(_watcher(active: false));
-    await _pump(tester, watchers, const WatcherEditorScreen(watcherId: 'w1'));
+  testWidgets('a failed save stays in the editor with a message', (tester) async {
+    await _pump(tester, both(failSave: true), '/watchers/w1/edit');
+    await tester.tap(find.text('Save and scan'));
+    await tester.pumpAndSettle();
 
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
-    expect(find.text('Save'), findsOneWidget);
+    expect(find.byType(SnackBar), findsWidgets);
+    expect(find.text('Edit watcher'), findsOneWidget);
   });
 }

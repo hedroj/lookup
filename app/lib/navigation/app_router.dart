@@ -8,6 +8,7 @@ import '../screens/home_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/watcher_deals_screen.dart';
 import '../screens/watcher_editor_screen.dart';
+import '../screens/watchers_screen.dart';
 import 'app_shell.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -24,6 +25,14 @@ final appRouter = GoRouter(
             GoRoute(
               path: '/',
               pageBuilder: (context, state) => const NoTransitionPage(child: HomeScreen()),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/watchers',
+              pageBuilder: (context, state) => const NoTransitionPage(child: WatchersScreen()),
             ),
           ],
         ),

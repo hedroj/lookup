@@ -96,7 +96,7 @@ class DealsScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(32),
                 child: Text(
                   watchers.isNotEmpty && activeWatchers.isEmpty
-                      ? 'All your watchers are inactive. Activate one on the home screen to see its deals.'
+                      ? 'All your watchers are inactive. Open the Watchers tab to activate one.'
                       : 'No deals yet. Create a watcher and scan to fill this board.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: lookupMuted, height: 1.4),

@@ -145,6 +145,7 @@ class WatchersController extends AsyncNotifier<List<Watcher>> {
   }
 
   Future<void> save(String id, WatcherDraft draft) async {
+    final previous = state;
     final current = state.valueOrNull;
     if (current != null) {
       state = AsyncData([
@@ -163,8 +164,13 @@ class WatchersController extends AsyncNotifier<List<Watcher>> {
             watcher,
       ]);
     }
-    final api = await _api();
-    await api.updateWatcher(id, draft);
+    try {
+      final api = await _api();
+      await api.updateWatcher(id, draft);
+    } catch (_) {
+      state = previous;
+      rethrow;
+    }
     await refresh();
   }
 
@@ -174,18 +180,10 @@ class WatchersController extends AsyncNotifier<List<Watcher>> {
     await save(id, WatcherDraft.fromWatcher(watcher.copyWith(minDiscountPercent: minOff)));
   }
 
-  /// Turns a watcher on or off. An inactive watcher keeps its settings and
-  /// deals but is not scanned.
   Future<void> setActive(String id, bool active) async {
     final watcher = _byId(id);
     if (watcher == null || watcher.active == active) return;
-    final previous = state;
-    try {
-      await save(id, WatcherDraft.fromWatcher(watcher.copyWith(active: active)));
-    } catch (_) {
-      state = previous;
-      rethrow;
-    }
+    await save(id, WatcherDraft.fromWatcher(watcher.copyWith(active: active)));
   }
 
   Watcher? _byId(String id) {

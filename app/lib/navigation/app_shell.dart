@@ -30,6 +30,11 @@ class AppShell extends ConsumerWidget {
             label: 'Home',
           ),
           const NavigationDestination(
+            icon: Icon(Icons.visibility_outlined),
+            selectedIcon: Icon(Icons.visibility_rounded),
+            label: 'Watchers',
+          ),
+          const NavigationDestination(
             icon: Icon(Icons.local_offer_outlined),
             selectedIcon: Icon(Icons.local_offer_rounded),
             label: 'Deals',
