@@ -10,19 +10,38 @@ import '../models/notification.dart';
 import '../models/store.dart';
 import '../models/watcher.dart';
 import '../services/detect_country.dart';
+import '../services/invite_access.dart';
 import '../services/notification_service.dart';
 
 const _webDebugUserId = 'lookup-local-web';
+const _inviteKeyPrefKey = 'lookup_invite_key';
 const _countryPrefKey = 'lookup_country';
 const _countrySourcePrefKey = 'lookup_country_source';
 const _countrySourceUser = 'user';
 const _countrySourceAuto = 'auto';
 
-final userIdProvider = FutureProvider<String>((ref) async {
+typedef Identity = ({String userId, String? inviteKey});
+
+/// The invite signs a person in. The user id is only for a server with invites off.
+final identityProvider = FutureProvider<Identity>((ref) async {
+  final prefs = await SharedPreferences.getInstance();
+  final inviteKey = prefs.getString(_inviteKeyPrefKey);
+  inviteAccess.load(inviteKey);
+  return (userId: await _localUserId(prefs), inviteKey: inviteKey);
+});
+
+/// Saves an invite the server has accepted, then reloads everything as that person.
+Future<void> acceptInvite(WidgetRef ref, String key) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(_inviteKeyPrefKey, key);
+  inviteAccess.accept(key);
+  ref.invalidate(identityProvider);
+}
+
+Future<String> _localUserId(SharedPreferences prefs) async {
   const fromEnv = String.fromEnvironment('LOOKUP_USER_ID');
   if (fromEnv.isNotEmpty) return fromEnv;
 
-  final prefs = await SharedPreferences.getInstance();
   var id = prefs.getString('lookup_user_id');
   if (id == null || id.isEmpty) {
     // `flutter run -d chrome` launches a throwaway Chrome profile, so
@@ -32,7 +51,7 @@ final userIdProvider = FutureProvider<String>((ref) async {
     await prefs.setString('lookup_user_id', id);
   }
   return id;
-});
+}
 
 class CountryController extends AsyncNotifier<String> {
   @override
@@ -47,30 +66,30 @@ class CountryController extends AsyncNotifier<String> {
     // (en-US on a Canadian PC) with the time-zone country.
     final chosen = source == _countrySourceUser && saved != null && saved.isNotEmpty;
     final code = chosen ? saved.toUpperCase() : detected;
-    final userId = await ref.watch(userIdProvider.future);
+    final identity = await ref.watch(identityProvider.future);
     await _persist(
       code,
       chosen ? _countrySourceUser : _countrySourceAuto,
-      userId,
+      identity,
     );
     return code;
   }
 
   Future<void> setCountry(String code) async {
     final next = code.toUpperCase();
-    final userId = await ref.read(userIdProvider.future);
-    await _persist(next, _countrySourceUser, userId);
+    final identity = await ref.read(identityProvider.future);
+    await _persist(next, _countrySourceUser, identity);
     state = AsyncData(next);
     ref.invalidate(catalogProvider);
     ref.invalidate(dealsProvider);
   }
 
-  Future<void> _persist(String code, String source, String userId) async {
+  Future<void> _persist(String code, String source, Identity identity) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_countryPrefKey, code);
     await prefs.setString(_countrySourcePrefKey, source);
     try {
-      await LookupApi(userId: userId, country: code).saveCountry(code);
+      await _apiFor(identity, code).saveCountry(code);
     } catch (_) {}
   }
 }
@@ -83,16 +102,19 @@ final countriesProvider = FutureProvider<List<CountryOption>>((ref) async {
 });
 
 Future<LookupApi> lookupApi(Ref ref) async {
-  final userId = await ref.watch(userIdProvider.future);
+  final identity = await ref.watch(identityProvider.future);
   final country = await ref.watch(countryProvider.future);
-  return LookupApi(userId: userId, country: country);
+  return _apiFor(identity, country);
 }
 
+LookupApi _apiFor(Identity identity, String? country) =>
+    LookupApi(userId: identity.userId, inviteKey: identity.inviteKey, country: country);
+
 final apiProvider = Provider<LookupApi?>((ref) {
-  final userId = ref.watch(userIdProvider).valueOrNull;
+  final identity = ref.watch(identityProvider).valueOrNull;
   final country = ref.watch(countryProvider).valueOrNull;
-  if (userId == null) return null;
-  return LookupApi(userId: userId, country: country);
+  if (identity == null) return null;
+  return _apiFor(identity, country);
 });
 
 class CatalogController extends AsyncNotifier<List<Store>> {

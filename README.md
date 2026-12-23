@@ -39,10 +39,13 @@ flutter doctor
 ```powershell
 cd backend
 python -m pip install -r requirements.txt
+Copy-Item .env.example .env   # first time only
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 API docs: http://127.0.0.1:8000/docs
+
+Only people with an invite can use the API. To skip that while working on your own computer, set `REQUIRE_INVITES=false` in `backend/.env`. Never do so on a server that is online.
 
 The Android emulator reaches the PC at `http://10.0.2.2:8000`. A physical phone on the same Wi‑Fi should use your PC’s LAN IP, for example:
 
@@ -68,6 +71,22 @@ flutter run -d ios
 ```
 
 First launch: Discover stores → check retailers → create a watcher (try “AirPods”, max $150, 15% off) → scan → ranked deals and an alert.
+
+## Invite people
+
+Each person gets a private link. It signs them in, so it should not be shared or posted. From `backend/`:
+
+```powershell
+python scripts/invites.py add "Sam"      # prints the link once
+python scripts/invites.py list
+python scripts/invites.py renew <id>     # new link; the old one stops working
+python scripts/invites.py revoke <id>    # stops the link and that person's scans
+```
+
+- Set `APP_URL` in `backend/.env` to the web app's address, because links start with it.
+- One link works on all of a person's devices. In the phone app, paste it on the first screen.
+- To keep the watchers you already have, add `--user-id` with your current user id (`lookup-local-web` when running the web app in debug mode).
+- Only a hash of each link is stored, so a lost link has to be renewed.
 
 ## MVP features
 

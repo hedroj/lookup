@@ -5,6 +5,7 @@ import '../models/deal.dart';
 import '../models/notification.dart';
 import '../models/store.dart';
 import '../models/watcher.dart';
+import '../services/invite_access.dart';
 
 String defaultBaseUrl() {
   const fromEnv = String.fromEnvironment('LOOKUP_API_URL');
@@ -19,7 +20,7 @@ String defaultBaseUrl() {
 }
 
 class LookupApi {
-  LookupApi({required String userId, String? baseUrl, String? country})
+  LookupApi({required String userId, String? inviteKey, String? baseUrl, String? country})
       : _userId = userId,
         _country = country,
         _dio = Dio(
@@ -28,18 +29,36 @@ class LookupApi {
             connectTimeout: const Duration(seconds: 12),
             receiveTimeout: const Duration(seconds: 20),
             headers: {
-              'X-User-Id': userId,
+              if (inviteKey != null)
+                'Authorization': 'Bearer $inviteKey'
+              else
+                'X-User-Id': userId,
               'Content-Type': 'application/json',
               if (country != null && country.isNotEmpty) 'X-Country': country,
             },
           ),
-        );
+        ) {
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) {
+          if (error.response?.statusCode == 401) inviteAccess.refused(inviteKey);
+          handler.next(error);
+        },
+      ),
+    );
+  }
 
   final String _userId;
   final String? _country;
   final Dio _dio;
 
   String get userId => _userId;
+
+  /// The name on the invite. Fails when the server does not accept it.
+  Future<String> inviteName() async {
+    final res = await _dio.get<Map<String, dynamic>>('/me');
+    return res.data?['name'] as String? ?? '';
+  }
 
   Future<EbayStatus> ebayStatus() async {
     final res = await _dio.get<Map<String, dynamic>>('/health');

@@ -8,8 +8,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from app.db import Base, SessionLocal, engine, get_db
+from app.deps import optional_invite, require_user_id
+from app.models import Invite
 from app.routers import deals, notifications, settings, stores, watchers
-from app.services import background_scans
+from app.services import background_scans, invites
 from app.services.bestbuy import status as bestbuy_status
 from app.services.ebay import status as ebay_status
 from app.services.etsy import status as etsy_status
@@ -30,11 +32,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(stores.router)
-app.include_router(settings.router)
-app.include_router(watchers.router)
-app.include_router(deals.router)
-app.include_router(notifications.router)
+for module in (stores, settings, watchers, deals, notifications):
+    app.include_router(module.router, dependencies=[Depends(require_user_id)])
 
 
 @app.on_event("startup")
@@ -46,6 +45,8 @@ def startup() -> None:
         seed_stores(db)
     finally:
         db.close()
+    if not invites.are_required():
+        print("Invites are off: anyone who can reach this server can use it.")
     background_scans.start()
 
 
@@ -54,8 +55,19 @@ def shutdown() -> None:
     background_scans.stop()
 
 
+@app.get("/me")
+def me(
+    invite: Invite | None = Depends(optional_invite), _: str = Depends(require_user_id)
+) -> dict:
+    return {"name": invite.name if invite else ""}
+
+
 @app.get("/health")
-def health(db: Session = Depends(get_db)) -> dict:
+def health(
+    db: Session = Depends(get_db), invite: Invite | None = Depends(optional_invite)
+) -> dict:
+    if invites.are_required() and invite is None:
+        return {"ok": True}
     return {
         "ok": True,
         "ebay": ebay_status(),

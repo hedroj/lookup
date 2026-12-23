@@ -143,3 +143,16 @@ class UserSettings(Base):
     user_id: Mapped[str] = mapped_column(String, primary_key=True)
     country: Mapped[str] = mapped_column(String, nullable=False, default="US")
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Invite(Base):
+    """One person's private link. Only a hash of its key is kept."""
+
+    __tablename__ = "invites"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    user_id: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    key_hash: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
