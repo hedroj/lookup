@@ -14,7 +14,7 @@ from app.models import AppNotification, Deal, Store, Watcher
 from app.services import deal_engine
 
 
-def _slow_search(query, country, **_):
+def _slow_search(db, query, country, **_):
     time.sleep(0.2)
     return [
         {

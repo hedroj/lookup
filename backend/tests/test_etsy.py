@@ -1,7 +1,23 @@
 import unittest
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
+import httpx
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.db import Base
+from app.models import SearchCache
 from app.services import etsy as etsy_api
+
+
+def _test_db(test: unittest.TestCase):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine)()
+    test.addCleanup(engine.dispose)
+    test.addCleanup(db.close)
+    return db
 
 
 class EtsyHelpersTest(unittest.TestCase):
@@ -64,7 +80,7 @@ class EtsyHelpersTest(unittest.TestCase):
 
         with patch.object(etsy_api, "is_configured", return_value=True):
             with patch.object(etsy_api, "_api_key_header", return_value={"x-api-key": "k:s"}):
-                results = etsy_api.search_listings("mug", "US", limit=1)
+                results = etsy_api.search_listings(_test_db(self), "mug", "US", limit=1)
 
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["imageUrl"], "https://i.etsystatic.com/mug_full.jpg")
@@ -72,6 +88,74 @@ class EtsyHelpersTest(unittest.TestCase):
         batch_call = mock_get.call_args_list[1]
         self.assertIn("/listings/batch", batch_call.args[0])
         self.assertEqual(batch_call.kwargs["params"]["includes"], "Images")
+
+
+class EtsyReuseTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.db = _test_db(self)
+        self.calls: list[str] = []
+        self.status = 200
+        self.listings = [
+            {"listing_id": 42, "title": "Mug", "price": {"amount": 1200, "divisor": 100}}
+        ]
+        for patcher in (
+            patch.object(etsy_api, "is_configured", return_value=True),
+            patch.object(etsy_api, "_api_key_header", return_value={}),
+            patch.object(etsy_api, "_refresh_after", return_value=timedelta(minutes=15)),
+            patch.object(etsy_api.httpx, "get", side_effect=self._get),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _get(self, url: str, **_) -> httpx.Response:
+        self.calls.append(url.rsplit("/", 1)[-1])
+        return httpx.Response(
+            self.status, json={"results": self.listings}, request=httpx.Request("GET", url)
+        )
+
+    def _search(self, query: str = "mug", **options) -> list[dict]:
+        self.calls.clear()
+        return etsy_api.search_listings(self.db, query, "US", **options)
+
+    def _age(self, minutes: int) -> None:
+        for row in self.db.query(SearchCache):
+            row.fetched_at = datetime.utcnow() - timedelta(minutes=minutes)
+        self.db.commit()
+
+    def test_repeat_scan_makes_no_requests(self) -> None:
+        first = self._search()
+        self.assertEqual(self.calls, ["active", "batch"])
+        self._age(14)
+        again = self._search()
+        self.assertEqual(self.calls, [])
+        self.assertEqual([row["url"] for row in again], [row["url"] for row in first])
+
+    def test_searches_again_after_fifteen_minutes(self) -> None:
+        self._search()
+        self._age(16)
+        self._search()
+        self.assertEqual(self.calls, ["active", "batch"])
+
+    def test_empty_results_are_reused(self) -> None:
+        self.listings = []
+        self.assertEqual(self._search(), [])
+        self.assertEqual(self._search(), [])
+        self.assertEqual(self.calls, [])
+
+    def test_a_changed_watcher_searches_again(self) -> None:
+        self._search(max_price=20)
+        self._search(max_price=30)
+        self.assertEqual(self.calls, ["active", "batch"])
+        self._search("teapot", max_price=30)
+        self.assertEqual(self.calls, ["active", "batch"])
+
+    def test_failed_searches_are_tried_again(self) -> None:
+        self.status = 500
+        with self.assertRaises(httpx.HTTPStatusError):
+            self._search()
+        self.status = 200
+        self.assertEqual(len(self._search()), 1)
+        self.assertEqual(self.calls, ["active", "batch"])
 
 
 if __name__ == "__main__":

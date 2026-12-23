@@ -366,6 +366,7 @@ def _scan(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                 try:
                     live_etsy = (
                         etsy_api.search_listings(
+                            db,
                             query,
                             country,
                             match_mode=match_mode,

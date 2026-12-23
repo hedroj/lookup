@@ -1,17 +1,27 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import os
+import threading
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx
 from dotenv import load_dotenv
+from sqlalchemy.orm import Session
 
+from app.models import SearchCache
 from app.services.query_match import ebay_search_query
 
 _ENV_PATH = Path(__file__).resolve().parent.parent.parent / ".env"
 _dotenv_mtime: float | None = None
 _API_BASE = "https://openapi.etsy.com/v3/application"
+
+# Etsy allows 5,000 requests a day, so searches are cached in the database.
+# One search at a time, so parallel scans cannot repeat the same requests.
+_search_lock = threading.Lock()
 
 
 def _ensure_env() -> None:
@@ -140,14 +150,27 @@ def _ssl_verify() -> bool:
     return raw not in {"0", "false", "no"}
 
 
+def _refresh_after() -> timedelta:
+    _ensure_env()
+    try:
+        minutes = int(os.getenv("ETSY_REFRESH_MINUTES", "15"))
+    except ValueError:
+        minutes = 15
+    return timedelta(minutes=max(minutes, 1))
+
+
 def search_listings(
+    db: Session,
     query: str,
     country: str,
     limit: int = 25,
     match_mode: str | None = None,
     max_price: float | None = None,
 ) -> list[dict[str, Any]] | None:
-    """Return live Etsy listings, or None if keys are not configured."""
+    """Return live Etsy listings, or None if keys are not configured.
+
+    Results are reused for ETSY_REFRESH_MINUTES. Failed searches are not cached.
+    """
     del country  # Etsy search is worldwide; shipping varies by seller.
     if not is_configured():
         return None
@@ -158,6 +181,29 @@ def search_listings(
     }
     if max_price is not None and max_price > 0:
         params["max_price"] = max_price
+    raw_key = json.dumps(params, sort_keys=True)
+    key = "etsy-search:" + hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+    with _search_lock:
+        now = datetime.utcnow()
+        cached = db.get(SearchCache, key, populate_existing=True)
+        if (
+            cached is None
+            or cached.fetched_at is None
+            or now - cached.fetched_at >= _refresh_after()
+        ):
+            rows = _fetch_listings(query, params)
+            if cached is None:
+                cached = SearchCache(key=key, failure="")
+                db.add(cached)
+            cached.items = json.dumps(rows)
+            cached.fetched_at = now
+            db.commit()
+        found_at = cached.fetched_at
+        return [{**row, "foundAt": found_at} for row in json.loads(cached.items)]
+
+
+def _fetch_listings(query: str, params: dict[str, str | int | float]) -> list[dict[str, Any]]:
     response = httpx.get(
         f"{_API_BASE}/listings/active",
         params=params,
