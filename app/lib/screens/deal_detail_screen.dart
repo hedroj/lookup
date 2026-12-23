@@ -163,8 +163,8 @@ class DealDetailScreen extends ConsumerWidget {
                 : deal.storeId == 'etsy'
                     ? 'Live Etsy listing. Opening the store takes you to this item.'
                     : deal.isFromGoogleShopping
-                        ? 'Found through Google Shopping. The price may have changed since '
-                            'the last search, so check it at the store.'
+                        ? 'Found through Google Shopping ${deal.checkedAgo(DateTime.now())}. '
+                            'The price may have changed since, so check it at the store.'
                         : 'Opening the store takes you to this item.',
             style: const TextStyle(color: lookupMuted, height: 1.45),
           ),

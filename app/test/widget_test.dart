@@ -115,6 +115,42 @@ void main() {
     expect(find.text('Free shipping'), findsOneWidget);
   });
 
+  testWidgets('DealCard shows the age of old Google Shopping prices only', (tester) async {
+    Future<void> show(String storeId, Duration age) => tester.pumpWidget(
+          MaterialApp(
+            theme: buildLookupTheme(),
+            home: Scaffold(
+              body: DealCard(
+                deal: Deal(
+                  id: 'd1',
+                  watcherId: 'w1',
+                  watcherQuery: 'range',
+                  storeId: storeId,
+                  storeName: 'Walmart',
+                  storeDomain: '',
+                  title: 'Range',
+                  url: '',
+                  imageUrl: '',
+                  currentPrice: 500,
+                  originalPrice: 700,
+                  discountPercent: 29,
+                  score: 50,
+                  isBest: false,
+                  foundAt: DateTime.now().toUtc().subtract(age),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    await show(googleShoppingStoreId, const Duration(days: 3, hours: 1));
+    expect(find.text('WALMART · Checked 3 days ago'), findsOneWidget);
+    await show(googleShoppingStoreId, const Duration(hours: 13));
+    expect(find.text('WALMART'), findsOneWidget);
+    await show('ebay', const Duration(days: 3));
+    expect(find.text('WALMART'), findsOneWidget);
+  });
+
   testWidgets('DealCard shows freight instead of a huge shipping price', (tester) async {
     final deal = Deal(
       id: 'd-freight',

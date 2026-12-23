@@ -249,11 +249,15 @@ class _DealCardMetaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
     return Row(
       children: [
         Expanded(
           child: Text(
-            deal.storeName.toUpperCase(),
+            [
+              deal.storeName.toUpperCase(),
+              if (deal.isOldPrice(now)) 'Checked ${deal.checkedAgo(now)}',
+            ].join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(

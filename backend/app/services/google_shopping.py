@@ -1,8 +1,8 @@
 """Google Shopping results through SerpApi: many retailers from one search.
 
 Searches are metered, so every response is cached in the database and reused by
-later scans. A new search runs only when the cached copy is older than
-SERPAPI_REFRESH_HOURS, and never past SERPAPI_MONTHLY_LIMIT.
+later scans. The monthly limit is split into days, and each day is shared by all
+watchers: the more different searches there are, the longer each one is reused.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ _NO_RESULTS = "hasn't returned any results"
 
 # Any billing month fits inside 31 days, whatever day the plan renews.
 _USAGE_WINDOW = timedelta(days=31)
+_DAY = timedelta(days=1)
 _RETRY_AFTER_FAILURE = timedelta(hours=1)
 _MAX_STALE = timedelta(hours=48)
 _STORE_LINK_TTL = timedelta(days=7)
@@ -80,8 +81,24 @@ def monthly_limit() -> int:
     return _env_int("SERPAPI_MONTHLY_LIMIT", 240, 0)
 
 
+def daily_limit() -> int:
+    """An even share of the month, so busy days cannot use it all up early."""
+    month = monthly_limit()
+    return min(month, _env_int("SERPAPI_DAILY_LIMIT", max(month // _USAGE_WINDOW.days, 1), 0))
+
+
 def refresh_hours() -> int:
     return _env_int("SERPAPI_REFRESH_HOURS", 12, 1)
+
+
+def _refresh_limit() -> int:
+    """Searches a day for refreshing results. One is kept for new watchers."""
+    return max(daily_limit() - 1, 1)
+
+
+def refresh_after(searches_in_use: int) -> timedelta:
+    """How long to reuse results so that every search in use gets its turn."""
+    return max(timedelta(hours=refresh_hours()), _DAY * searches_in_use / _refresh_limit())
 
 
 def _ssl_verify() -> ssl.SSLContext | bool:
@@ -93,8 +110,8 @@ def _ssl_verify() -> ssl.SSLContext | bool:
     return ssl.create_default_context()
 
 
-def searches_used(db: Session) -> int:
-    since = datetime.utcnow() - _USAGE_WINDOW
+def searches_used(db: Session, window: timedelta = _USAGE_WINDOW) -> int:
+    since = datetime.utcnow() - window
     return db.query(SearchCall).filter(SearchCall.called_at >= since).count()
 
 
@@ -104,6 +121,8 @@ def status(db: Session) -> dict[str, Any]:
         "host": "serpapi.com",
         "searchesUsed": searches_used(db),
         "searchLimit": monthly_limit(),
+        "searchesUsedToday": searches_used(db, _DAY),
+        "dailyLimit": daily_limit(),
         "refreshHours": refresh_hours(),
     }
 
@@ -144,6 +163,8 @@ def _cached_search(
     params: dict[str, Any],
     ttl: timedelta,
     extract,
+    *,
+    keep_one_for_new: bool = False,
 ) -> tuple[list[dict[str, Any]], datetime]:
     """Return (rows, fetched_at), searching only when the cache is too old."""
     raw_key = json.dumps(params, sort_keys=True)
@@ -162,6 +183,15 @@ def _cached_search(
             problem = (
                 f"Google Shopping paused: all {monthly_limit()} searches "
                 "for the last 31 days are used."
+            )
+        elif searches_used(db, _DAY) >= (
+            _refresh_limit()
+            if keep_one_for_new and cached and cached.fetched_at
+            else daily_limit()
+        ):
+            problem = (
+                "Google Shopping's searches for today are used up. "
+                "Lookup will try again when more are available."
             )
         else:
             # Counted before the request, so a crash or timeout cannot undercount.
@@ -187,7 +217,7 @@ def _cached_search(
                 db.commit()
                 return rows, now
 
-        if cached and cached.fetched_at and now - cached.fetched_at < _MAX_STALE:
+        if cached and cached.fetched_at and now - cached.fetched_at < ttl + _MAX_STALE:
             return json.loads(cached.items), cached.fetched_at
         raise SearchUnavailable(problem)
 
@@ -249,10 +279,12 @@ def search_listings(
     max_price: float | None = None,
     min_price: float | None = None,
     skip_sellers: tuple[str, ...] = (),
+    searches_in_use: int = 1,
 ) -> list[dict[str, Any]]:
     """Return products from many retailers, or raise SearchUnavailable.
 
     skip_sellers drops stores that Lookup already searches directly.
+    searches_in_use is how many different searches share the daily limit.
     """
     code = (country or "US").strip().lower()
     params: dict[str, Any] = {
@@ -266,7 +298,7 @@ def search_listings(
     if min_price:
         params["min_price"] = f"{min_price:.2f}"
     rows, fetched_at = _cached_search(
-        db, params, timedelta(hours=refresh_hours()), _map_results
+        db, params, refresh_after(searches_in_use), _map_results, keep_one_for_new=True
     )
     skipped = {name.lower() for name in skip_sellers}
     return [

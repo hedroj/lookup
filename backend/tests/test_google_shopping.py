@@ -51,6 +51,7 @@ class GoogleShoppingTest(unittest.TestCase):
         env = {
             "SERPAPI_KEY": "secret-key",
             "SERPAPI_MONTHLY_LIMIT": "3",
+            "SERPAPI_DAILY_LIMIT": "3",
             "SERPAPI_REFRESH_HOURS": "12",
         }
         for patcher in (

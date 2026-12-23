@@ -3,12 +3,12 @@ from __future__ import annotations
 import json
 import threading
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import quote_plus
 
 from sqlalchemy.orm import Session
 
-from app.models import Deal, Store, StorePreference, Watcher, new_id
+from app.models import Deal, Store, StorePreference, UserSettings, Watcher, new_id
 from app.services.country import resolve_country
 from app.services import bestbuy as bestbuy_api
 from app.services import ebay as ebay_api
@@ -302,6 +302,38 @@ def _append_live_store_results(
         )
 
 
+# Watchers pause when their owner has not opened the app for this long.
+AWAY_AFTER = timedelta(days=14)
+
+
+def _google_searches_in_use(db: Session, scanning: Watcher) -> int:
+    """How many different Google searches the scanned watchers need, this one included."""
+
+    def search(watcher: Watcher) -> tuple:
+        return (
+            " ".join(watcher.query.lower().split()),
+            resolve_country(db, watcher.user_id),
+            watcher.min_price,
+            _search_max_price(watcher),
+        )
+
+    watchers = (
+        db.query(Watcher)
+        .join(UserSettings, UserSettings.user_id == Watcher.user_id)
+        .filter(
+            Watcher.active.is_(True),
+            Watcher.id != scanning.id,
+            UserSettings.last_seen_at > datetime.utcnow() - AWAY_AFTER,
+        )
+    )
+    others = {
+        search(watcher)
+        for watcher in watchers
+        if google_api.STORE_ID in resolve_store_ids(db, watcher.user_id, watcher)
+    }
+    return len(others | {search(scanning)})
+
+
 def _directly_searched_sellers() -> tuple[str, ...]:
     """Retailers to leave out of Google results because their own API is live."""
     sellers = []
@@ -533,6 +565,7 @@ def _scan(db: Session, watcher: Watcher) -> tuple[list[Deal], int]:
                         max_price=_search_max_price(watcher),
                         min_price=watcher.min_price,
                         skip_sellers=_directly_searched_sellers(),
+                        searches_in_use=_google_searches_in_use(db, watcher),
                     )
                 except google_api.SearchUnavailable as exc:
                     google_problem = str(exc)

@@ -14,10 +14,8 @@ from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
 from app.models import UserSettings, Watcher
-from app.services.deal_engine import scan_watcher
+from app.services.deal_engine import AWAY_AFTER, scan_watcher
 
-# Watchers pause when their owner has not opened the app for this long.
-_AWAY_AFTER = timedelta(days=14)
 _SEEN_PRECISION = timedelta(hours=1)
 _RETRY_AFTER_FAILURE = timedelta(minutes=15)
 _PAUSE_BETWEEN_SCANS = 5
@@ -70,7 +68,7 @@ def next_due(db: Session, now: datetime) -> Watcher | None:
         .join(UserSettings, UserSettings.user_id == Watcher.user_id)
         .filter(
             Watcher.active.is_(True),
-            UserSettings.last_seen_at > now - _AWAY_AFTER,
+            UserSettings.last_seen_at > now - AWAY_AFTER,
             Watcher.last_scanned_at.is_(None) | (Watcher.last_scanned_at <= now - scan_every()),
             Watcher.id.not_in(waiting),
         )

@@ -86,6 +86,19 @@ class Deal {
     return urls;
   }
 
+  /// When the price was last checked, such as "3 days ago".
+  String checkedAgo(DateTime now) {
+    final age = now.difference(foundAt);
+    String ago(int count, String unit) => '$count $unit${count == 1 ? '' : 's'} ago';
+    if (age.inDays > 0) return ago(age.inDays, 'day');
+    if (age.inHours > 0) return ago(age.inHours, 'hour');
+    return 'less than an hour ago';
+  }
+
+  /// Google Shopping searches are limited, so its prices can be days old.
+  bool isOldPrice(DateTime now) =>
+      isFromGoogleShopping && !isEmpty && now.difference(foundAt).inDays > 0;
+
   bool get isFromGoogleShopping => storeId == googleShoppingStoreId;
 
   String get displayShippingLabel => sanitizeShippingLabel(shippingLabel, currentPrice);

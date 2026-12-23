@@ -92,6 +92,7 @@ Etsy also allows 5,000 requests a day, and its results are reused for 15 minutes
 **Many stores at once, needs a SerpApi key:** Google Shopping. One search returns products from many retailers, each shown under its own name. Create a key at [serpapi.com](https://serpapi.com), set `SERPAPI_KEY` in `backend/.env`, and tick Google Shopping in any watcher that has its own store list.
 
 - Searches are metered, so results are reused for 12 hours (`SERPAPI_REFRESH_HOURS`) and Lookup stops at 240 searches in any 31 days (`SERPAPI_MONTHLY_LIMIT`). `/health` shows how many are used.
+- Those are spread out: 7 searches a day (`SERPAPI_DAILY_LIMIT`), one of them kept for new watchers. With more than 3 different searches, each one is reused for longer so they all get a turn (about 5 days with 30). Older results show their age.
 - Changing a watcher's product, min price, or max price, or switching between needing both the price and the discount or either one, starts a new search. **Open store** on a Google Shopping deal can also use one, to find the retailer's own page.
 - Coverage is whatever Google lists. Items with no previous price count as 0% off, and installment offers are skipped.
 
