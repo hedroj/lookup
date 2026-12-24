@@ -72,6 +72,10 @@ flutter run -d ios
 
 First launch: Discover stores → check retailers → create a watcher (try “AirPods”, max $150, 15% off) → scan → ranked deals and an alert.
 
+## Put it online
+
+The API runs on Render and the web app on Vercel. Follow [`docs/GO_LIVE.md`](docs/GO_LIVE.md).
+
 ## Invite people
 
 Each person gets a private link. It signs them in, so it should not be shared or posted. From `backend/`:

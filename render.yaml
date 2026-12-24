@@ -1,0 +1,41 @@
+# Render setup for the Lookup API. See docs/GO_LIVE.md.
+services:
+  - type: web
+    name: lookup-api
+    runtime: python
+    plan: 0.5c-512mb # The smallest plan that stays awake and can have a disk.
+    region: ohio # Cannot be changed after the service is created.
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # One worker only: background scans and store limits are kept in one process.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    autoDeployTrigger: "off" # A push to GitHub does not change the live server.
+    disk:
+      name: lookup-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.3
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: LOOKUP_DATA_DIR
+        value: /var/data
+      - key: REQUIRE_INVITES
+        value: "true"
+      - key: EBAY_ENV
+        value: production
+      # Render asks for these. Never write their values in this file.
+      - key: APP_URL
+        sync: false
+      - key: EBAY_PRODUCTION_APP_ID
+        sync: false
+      - key: EBAY_PRODUCTION_CERT_ID
+        sync: false
+      - key: ETSY_KEYSTRING
+        sync: false
+      - key: ETSY_SHARED_SECRET
+        sync: false
+      - key: SERPAPI_KEY
+        sync: false
